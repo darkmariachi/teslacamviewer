@@ -20,6 +20,12 @@ export function formatDateTime(iso: string): string {
   return `${formatDate(iso)}, ${formatTime(iso)}`
 }
 
+/** 2026-11-24 09:47:40, the same everywhere so it can't be misread; matches what exports draw into the video. */
+export function formatStamp(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+
 export const dayKey = (iso: string) => iso.slice(0, 10)
 
 /** 75 -> "1:15", 3725 -> "1:02:05" */

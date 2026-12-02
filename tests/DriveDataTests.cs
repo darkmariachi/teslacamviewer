@@ -193,6 +193,43 @@ public sealed class DriveDataTests : IDisposable
     }
 
     [Fact]
+    public void Hud_shows_the_accelerator_figure_and_lights_the_brake_only_while_pressed()
+    {
+        var seg = Segment(20, 0.1, _ => 0);
+        for (var i = 10; i < 20; i++)
+        {
+            seg.Pedal[i] = 0;
+            seg.Brake[i] = 1;
+            seg.Accel[i] = -3;
+        }
+
+        var ass = HudSubtitles.Build(seg, 0, 2, 1280, 960, mph: true)!;
+
+        Assert.Contains("}ACCEL 30%", ass);
+        Assert.Contains("}ACCEL 0%", ass);
+        var brake = ass.Split('\n').Where(l => l.EndsWith("}BRAKE")).ToList();
+        Assert.Equal(2, brake.Count);
+        Assert.DoesNotContain("&H433DFF&", brake[0]);
+        Assert.Contains("&H433DFF&", brake[1]);
+        // The lamp, and the bar filling to the left.
+        Assert.Equal(2, ass.Split('\n').Count(l => l.Contains("&H433DFF&")));
+    }
+
+    [Fact]
+    public void Clock_changes_on_the_second_and_crosses_midnight()
+    {
+        var ass = HudSubtitles.BuildClock(new DateTime(2026, 11, 2, 23, 59, 58, 500), 3, 1280, 960);
+
+        var times = ass.Split('\n').Where(l => l.Contains("}2026-")).ToList();
+        Assert.Equal(4, times.Count);
+        Assert.Contains("0:00:00.00,0:00:00.50,", times[0]);
+        Assert.EndsWith("}2026-11-02  23:59:58", times[0]);
+        Assert.Contains("0:00:01.50,0:00:02.50,", times[2]);
+        Assert.EndsWith("}2026-11-03  00:00:00", times[2]);
+        Assert.Contains("0:00:02.50,0:00:03.00,", times[3]);
+    }
+
+    [Fact]
     public void Hud_is_skipped_for_a_stretch_without_data() =>
         Assert.Null(HudSubtitles.Build(Segment(10, 0.1, _ => 0), 30, 5, 1280, 960, mph: true));
 

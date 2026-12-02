@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { AlertTriangle, Crosshair, Gauge, LayoutGrid, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Scissors, VideoOff } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Crosshair, Gauge, LayoutGrid, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Scissors, VideoOff } from 'lucide-react'
 import type { DriveData, EventDetail, Job } from '../api'
 import { momentAt } from '../lib/drive'
 import { setPref, usePrefs } from '../lib/prefs'
-import { DriveHud } from './DriveHud'
-import { cameraLabel, cameraShort, cx, formatClock, formatTime, parseLocal } from '../lib/format'
+import { HudOverlay } from './DriveHud'
+import { cameraLabel, cameraShort, cx, formatClock, formatStamp, formatTime, parseLocal } from '../lib/format'
 import { Button, Menu, MenuItem, ProgressBar, Segmented } from './ui'
 
 const RATES = [0.5, 1, 1.5, 2, 4]
@@ -240,6 +240,7 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
       else if (e.key === 'f') toggleFullscreen()
       else if (e.key === 'g') changeMode(mode === 'grid' ? 'cams' : 'grid')
       else if (e.key === 'h' && drive) setPref('hud', !prefs.hud)
+      else if (e.key === 'd') setPref('clock', !prefs.clock)
       else if (e.key === 't' && detail.triggerOffsetSec != null) seek(Math.max(0, detail.triggerOffsetSec - 3))
       else if (/^[1-6]$/.test(e.key) && cameras[Number(e.key) - 1]) {
         setMain(cameras[Number(e.key) - 1])
@@ -249,7 +250,7 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toggle, seek, toggleFullscreen, mode, cameras, detail.triggerOffsetSec, drive, prefs.hud])
+  }, [toggle, seek, toggleFullscreen, mode, cameras, detail.triggerOffsetSec, drive, prefs.hud, prefs.clock])
 
   const current = locate(position)
   const wallClock = new Date(parseLocal(segments[current.index].startTime).getTime() + current.local * 1000)
@@ -257,7 +258,12 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
   const wide = others.length > 3
   const gridLayout = preview ? parseLayout(preview.layout) : null
   const moment = drive && prefs.hud ? momentAt(drive, current.index, current.local) : null
-  const hud = moment && <DriveHud moment={moment} unit={prefs.speedUnit} compact={!fullscreen && others.length > 0 && typeof window !== 'undefined' && window.innerWidth < 640} />
+  const hud = moment && <HudOverlay moment={moment} unit={prefs.speedUnit} />
+  const stamp = prefs.clock && (
+    <span className="tabular pointer-events-none absolute top-1.5 right-1.5 z-10 rounded bg-black/55 px-1.5 py-0.5 text-[11px] font-semibold text-white sm:top-3 sm:right-3 sm:text-[13px]">
+      {formatStamp(wallClock)}
+    </span>
+  )
 
   return (
     <div ref={container} className={cx('flex flex-col bg-black', fullscreen ? 'h-full' : 'overflow-hidden rounded-card border border-line')}>
@@ -316,14 +322,17 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
                   <span
                     className={cx(
                       // White on its own dark chip whatever the theme: it sits on the video, not the page.
-                      'pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 font-semibold tracking-wide text-white',
-                      isMain ? 'text-xs sm:bottom-3 sm:left-3' : 'text-[10px]',
+                      'pointer-events-none absolute left-1.5 rounded bg-black/65 px-1.5 py-0.5 font-semibold tracking-wide text-white',
+                      isMain ? 'text-xs sm:left-3' : 'text-[10px]',
+                      // The driving data takes the bottom of the main view.
+                      isMain ? (hud ? 'top-1.5 sm:top-3' : 'bottom-1.5 sm:bottom-3') : 'bottom-1.5',
                     )}
                   >
                     {isMain ? cameraLabel(camera) : cameraShort(camera)}
                     {camera === detail.triggerCamera && <span className="ml-1.5 text-accent-hover">●</span>}
                   </span>
-                  {isMain && hud && <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center sm:bottom-3">{hud}</div>}
+                  {isMain && stamp}
+                  {isMain && hud}
                   {!isMain && <span className="pointer-events-none absolute inset-0 ring-1 ring-white/0 transition-all ring-inset group-hover/tile:ring-white/60" />}
                 </div>
               )
@@ -377,7 +386,8 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
                 </button>
               ))}
             </div>
-            {hud && <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">{hud}</div>}
+            {stamp}
+            {hud}
           </div>
         ) : (
           <div className="flex aspect-video w-full flex-col items-center justify-center gap-4 px-6 text-center">
@@ -437,12 +447,15 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
             <span className="ml-3 text-dim max-sm:hidden">{formatTime(wallClock, true)}</span>
           </div>
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center justify-end gap-1 max-sm:flex-wrap">
             {detail.triggerOffsetSec != null && (
               <ControlButton label="Jump to the trigger (T)" onClick={() => seek(Math.max(0, detail.triggerOffsetSec! - 3))}>
                 <Crosshair className="size-[18px] text-accent-hover" />
               </ControlButton>
             )}
+            <ControlButton label={prefs.clock ? 'Hide the date and time (D)' : 'Show the date and time (D)'} active={prefs.clock} onClick={() => setPref('clock', !prefs.clock)}>
+              <CalendarClock className="size-[18px]" />
+            </ControlButton>
             {drive && (
               <ControlButton label={prefs.hud ? 'Hide driving data (H)' : 'Show driving data (H)'} active={prefs.hud} onClick={() => setPref('hud', !prefs.hud)}>
                 <Gauge className="size-[18px]" />
@@ -489,7 +502,7 @@ function ControlButton({ label, onClick, active, children }: { label: string; on
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={cx('flex size-9 items-center justify-center rounded-lg transition-colors', active ? 'bg-fg text-ink' : 'text-dim hover:bg-hover hover:text-fg')}
+      className={cx('flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors', active ? 'bg-fg text-ink' : 'text-dim hover:bg-hover hover:text-fg')}
     >
       {children}
     </button>
