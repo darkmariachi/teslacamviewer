@@ -139,13 +139,20 @@ export default function HelpPage() {
               <li>
                 <strong>Driving data.</strong> Recent Tesla software writes the car's speed, gear, accelerator and brake, steering,
                 turn signals, Autopilot, heading and position into every frame it records while the car is on. When an event has
-                it, the video shows it along the bottom and the gauge button (or H) hides it. The ring on the right is the
+                it, the video shows it along the bottom and the gauge button (or H) hides it. The bar in the middle fills to
+                the right with the accelerator, with its percentage, and to the left as the car slows: red with the brake
+                pressed, grey when only lifting off. The car records whether the brake is pressed but not how hard, so there
+                is no brake percentage. The ring on the right is the
                 g-force: the dot moves up when the car speeds up, down when it brakes, and sideways in turns. Footage recorded
                 while parked, and clips from older software, have none.
               </li>
               <li>
-                Exports can carry the driving data too: tick <strong>Driving data</strong> next to the Export button. It is
-                drawn into the video in the same place, in mph or km/h as set under Appearance.
+                <strong>Date and time.</strong> The top right corner shows when the footage was recorded, by the car's own
+                clock. The calendar button (or D) hides it.
+              </li>
+              <li>
+                Exports can carry both: tick <strong>Date and time</strong> or <strong>Driving data</strong> next to the Export
+                button. They are drawn into the video in the same places, with the speed in mph or km/h as set under Appearance.
               </li>
               <li>
                 Drives and other events with driving data also get their route on the event's map, with a dot that follows
@@ -162,6 +169,7 @@ export default function HelpPage() {
                   ['G', 'Merged view'],
                   ['T', 'Jump to the trigger'],
                   ['H', 'Show or hide the driving data'],
+                  ['D', 'Show or hide the date and time'],
                   ['F', 'Full screen'],
                 ].map(([key, action]) => (
                   <tr key={key}>
@@ -199,7 +207,7 @@ export default function HelpPage() {
             <p>
               Admin → Settings → <strong>Appearance</strong> switches between a dark and a light theme, or follows
               {desktop ? ' your computer' : ' the device'} (the default). It also sets whether speeds are shown in mph or km/h,
-              and whether driving data is shown over the video. These choices apply at once and are kept
+              and whether driving data and the date and time are shown over the video. These choices apply at once and are kept
               {desktop ? ' in this app' : ' in this browser'}, so a phone and a computer can each have their own.
             </p>
           </Section>

@@ -1,12 +1,42 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { DriveMoment } from '../lib/drive'
 import { AUTOPILOT, GEARS, compass, toG, toSpeed } from '../lib/drive'
 import { cx } from '../lib/format'
+
+// The full HUD with its widest readings, and the least it can shrink to before its labels stop being readable.
+const FULL_WIDTH = 580
+const MIN_SCALE = 0.7
+
+/** The HUD centred along the bottom of whatever video it sits on: shrunk to fit a narrow one, and cut down on a phone. */
+export function HudOverlay({ moment, unit }: { moment: DriveMoment; unit: 'mph' | 'kmh' }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    setWidth(el.clientWidth)
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const scale = Math.min(1, width / FULL_WIDTH)
+  const compact = scale < MIN_SCALE
+  return (
+    <div ref={box} className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center sm:bottom-3">
+      {width > 0 && (
+        <div style={{ zoom: compact ? 1 : scale }}>
+          <DriveHud moment={moment} unit={unit} compact={compact} />
+        </div>
+      )}
+    </div>
+  )
+}
 
 /**
  * The car's own readings over the video: speed, gear, turn signals, pedals, steering, heading and g-force.
  * Always light-on-dark, whatever the app's theme, since it sits on footage.
  */
-export function DriveHud({ moment, unit, compact }: { moment: DriveMoment; unit: 'mph' | 'kmh'; compact?: boolean }) {
+function DriveHud({ moment, unit, compact }: { moment: DriveMoment; unit: 'mph' | 'kmh'; compact?: boolean }) {
   const speed = Math.round(toSpeed(moment.speed, unit))
   const g = toG(moment.accel)
   const side = toG(moment.lateral)
@@ -38,7 +68,7 @@ export function DriveHud({ moment, unit, compact }: { moment: DriveMoment; unit:
 
       {!compact && (
         <>
-          <Pedals pedal={moment.pedal} brake={moment.brake} />
+          <Pedals pedal={moment.pedal} brake={moment.brake} slowing={gear === 'R' ? g : -g} />
           <Wheel angle={moment.steer} autopilot={moment.autopilot > 0} />
           <div className="flex flex-col items-center leading-tight">
             <span className="text-[13px] font-semibold">{compass(moment.heading)}</span>
@@ -63,14 +93,30 @@ function Signal({ on, side, compact }: { on: boolean; side: 'left' | 'right'; co
   )
 }
 
-/** Accelerator travel as a green bar, and the brake as a red one that lights when pressed. */
-function Pedals({ pedal, brake }: { pedal: number; brake: boolean }) {
+/**
+ * A bar that fills to the right with the accelerator's travel and to the left with how hard the car is slowing (0.5 g
+ * fills it): red with the brake pressed, grey when only lifting off. The clips say whether the brake is pressed but not
+ * how far, so it is a lamp and not a figure.
+ */
+function Pedals({ pedal, brake, slowing }: { pedal: number; brake: boolean; slowing: number }) {
+  const travel = Math.min(100, Math.max(0, pedal))
+  // A steady car still reads a little either way.
+  const left = slowing < 0.02 ? 0 : Math.min(1, slowing / 0.5) * 100
   return (
-    <div className="flex h-8 items-end gap-1" title={`Accelerator ${Math.round(pedal)}%${brake ? ', braking' : ''}`}>
-      <div className="relative h-full w-1.5 overflow-hidden rounded-full bg-white/15">
-        <div className="absolute inset-x-0 bottom-0 rounded-full bg-[#30d158]" style={{ height: `${Math.min(100, Math.max(0, pedal))}%` }} />
+    <div className="w-32" aria-label={`Accelerator ${Math.round(travel)}%${brake ? ', brake pressed' : ''}`}>
+      <div className="flex justify-between text-[10px] leading-none font-semibold">
+        <span className={brake ? 'text-[#ff5a5f]' : 'text-white/35'}>BRAKE</span>
+        <span className={cx('tabular', travel >= 0.5 ? 'text-white' : 'text-white/35')}>ACCEL {Math.round(travel)}%</span>
       </div>
-      <div className={cx('h-full w-1.5 rounded-full', brake ? 'bg-[#ff3d43]' : 'bg-white/15')} />
+      <div className="relative mt-1.5 flex h-2 rounded-full bg-white/15">
+        <div className="flex h-full w-1/2 justify-end overflow-hidden rounded-l-full">
+          <div className={brake ? 'bg-[#ff3d43]' : 'bg-white/45'} style={{ width: `${left}%` }} />
+        </div>
+        <div className="h-full w-1/2 overflow-hidden rounded-r-full">
+          <div className="h-full bg-[#30d158]" style={{ width: `${travel}%` }} />
+        </div>
+        <span className="absolute -inset-y-0.5 left-1/2 w-px -translate-x-1/2 bg-white" />
+      </div>
     </div>
   )
 }

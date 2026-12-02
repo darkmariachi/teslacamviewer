@@ -46,6 +46,8 @@ public static class HudSubtitles
     private const string Red = @"&H433DFF&\1a&H00&";
     private const string Blue = BlueRgb + @"\1a&H00&";
     private const double BlinkHalf = 0.35;
+    /// <summary>Slowing at this many g fills the left half of the pedal bar, as it reaches the edge of the g-force ring.</summary>
+    private const double FullSlowing = 0.5;
 
     /// <summary>
     /// Builds the subtitle file for one part of an export: <paramref name="from"/> seconds into the segment, for
@@ -63,7 +65,7 @@ public static class HudSubtitles
         // Sized from the frame width so a grid gets a HUD in proportion to the whole picture.
         var s = Math.Clamp(width / 1600.0, 0.45, 2.2);
         double U(double v) => Math.Round(v * s, 1);
-        var boxW = U(560);
+        var boxW = U(680);
         var boxH = U(84);
         var left = Math.Round((width - boxW) / 2, 1);
         var top = Math.Round(height - boxH - U(24), 1);
@@ -106,19 +108,29 @@ public static class HudSubtitles
             return sb.ToString().TrimEnd();
         });
 
-        // Accelerator (green, filled to its travel) and brake (red while pressed).
-        var barH = U(40);
-        var barTop = Math.Round(mid - barH / 2, 1);
-        Static(1, Shape(Dim, RoundRect(X(228), barTop, U(7), barH, U(3.5))));
+        // Pedals: a bar that fills to the right with the accelerator's travel and to the left with how hard the car is
+        // slowing. The clips only say whether the brake is pressed, not how far, so the brake is a lamp and not a figure.
+        const double barLeft = 222, barMid = 292, barHalf = 68;
+        var barTop = Y(48);
+        var barH = U(9);
+        Static(1, Shape(Off, RoundRect(X(barLeft), barTop, U(140), barH, U(4.5))));
+        Static(3, Shape(White, Rect(X(barMid) - U(0.8), barTop - U(3), U(1.6), barH + U(6))));
+        Track(2, i => Text(X(252), Y(31), U(13), true, seg.Brake[i] == 1 ? Red : Dim, "BRAKE"));
+        Track(2, i => Text(X(328), Y(31), U(13), true, seg.Pedal[i] >= 0.5 ? White : Dim,
+            $"ACCEL {Math.Round(Math.Clamp(seg.Pedal[i], 0, 100)).ToString(CultureInfo.InvariantCulture)}%"));
         Track(2, i =>
         {
-            var h = Math.Round(barH * Math.Clamp(seg.Pedal[i], 0, 100) / 100, 1);
-            return h < 0.5 ? "" : Shape(Green, RoundRect(X(228), barTop + barH - h, U(7), h, Math.Min(h / 2, U(3.5))));
+            var w = Math.Round(U(barHalf) * Math.Clamp(seg.Pedal[i], 0, 100) / 100, 1);
+            return w < 0.5 ? "" : Shape(Green, Rect(X(barMid), barTop, w, barH));
         });
-        Track(2, i => Shape(seg.Brake[i] == 1 ? Red : Dim, RoundRect(X(240), barTop, U(7), barH, U(3.5))));
+        Track(2, i =>
+        {
+            var w = Math.Round(U(barHalf) * Slowing(seg.Accel[i], seg.Gear[i]) / FullSlowing, 1);
+            return w < 0.5 ? "" : Shape(seg.Brake[i] == 1 ? Red : Dim, Rect(X(barMid) - w, barTop, w, barH));
+        });
 
         // Steering wheel, turned like the car's (positive is right, which is clockwise; ASS turns the other way).
-        var cx = X(290);
+        var cx = X(408);
         var r = U(15);
         Track(2, i =>
         {
@@ -134,11 +146,11 @@ public static class HudSubtitles
         });
 
         // Heading.
-        Track(2, i => Text(X(352), Y(34), U(16), true, White, Compass(seg.Heading[i])));
-        Track(2, i => Text(X(352), Y(54), U(11), false, Dim, $"{Math.Round((seg.Heading[i] % 360 + 360) % 360)}°"));
+        Track(2, i => Text(X(470), Y(34), U(16), true, White, Compass(seg.Heading[i])));
+        Track(2, i => Text(X(470), Y(54), U(11), false, Dim, $"{Math.Round((seg.Heading[i] % 360 + 360) % 360)}°"));
 
         // g-force: a dot in a ring of 0.5 g (up is forward), and the forward figure.
-        var gx = X(410);
+        var gx = X(528);
         var gr = U(14);
         Static(1, $"{{\\an7\\pos(0,0)\\bord{F(U(1.3))}\\shad0\\1a&HFF&\\3c&HFFFFFF&\\3a&HA8&\\p1}}{Circle(gx, mid, gr)}{{\\p0}}");
         Track(2, i =>
@@ -157,11 +169,11 @@ public static class HudSubtitles
         Track(2, i =>
         {
             var g = seg.Accel[i] / 9.80665;
-            return Text(X(462), mid, U(13), false, White, $"{(g >= 0 ? "+" : "−")}{Math.Abs(g):0.00}g");
+            return Text(X(580), mid, U(13), false, White, $"{(g >= 0 ? "+" : "−")}{Math.Abs(g):0.00}g");
         });
 
         // Turn signals, flashing while on.
-        foreach (var (bit, x, leftward) in new[] { (1, 34.0, true), (2, 526.0, false) })
+        foreach (var (bit, x, leftward) in new[] { (1, 34.0, true), (2, 646.0, false) })
         {
             var arrow = Arrow(X(x), mid, U(11), leftward);
             var runStart = -1.0;
@@ -197,6 +209,47 @@ public static class HudSubtitles
             if (current != null) lines.Add((start, duration, 2, current));
         }
 
+        return Document(lines, width, height);
+    }
+
+    /// <summary>
+    /// How hard the car is slowing, in g up to <see cref="FullSlowing"/>. The car reports acceleration towards its
+    /// front, so in Reverse slowing down is positive. The small readings of a steady car count as none.
+    /// </summary>
+    private static double Slowing(double accel, int gear)
+    {
+        var g = (gear == 2 ? accel : -accel) / 9.80665;
+        return g < 0.02 ? 0 : Math.Min(g, FullSlowing);
+    }
+
+    /// <summary>
+    /// The date and time in the top right corner, for one part of an export that starts at <paramref name="at"/> (the
+    /// car's own local time). It needs no driving data, so parked footage can have it too.
+    /// </summary>
+    public static string BuildClock(DateTime at, double duration, int width, int height)
+    {
+        var s = Math.Clamp(width / 1600.0, 0.45, 2.2);
+        double U(double v) => Math.Round(v * s, 1);
+        double boxW = U(236), boxH = U(36);
+        double left = Math.Round(width - boxW - U(20), 1), top = U(20);
+        var lines = new List<(double Start, double End, int Layer, string Text)>
+        {
+            (0, duration, 0, $"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H000000&\\1a&H70&\\p1}}{RoundRect(left, top, boxW, boxH, U(8))}{{\\p0}}"),
+        };
+        // One line per second, changing when the clock does rather than a whole second after the start.
+        var second = new DateTime(at.Ticks - at.Ticks % TimeSpan.TicksPerSecond);
+        for (; (second - at).TotalSeconds < duration; second = second.AddSeconds(1))
+        {
+            var start = Math.Max(0, (second - at).TotalSeconds);
+            var end = Math.Min(duration, (second - at).TotalSeconds + 1);
+            lines.Add((start, end, 1, Text(Math.Round(left + boxW / 2, 1), Math.Round(top + boxH / 2, 1), U(21), true, White,
+                second.ToString("yyyy-MM-dd  HH:mm:ss", CultureInfo.InvariantCulture))));
+        }
+        return Document(lines, width, height);
+    }
+
+    private static string Document(List<(double Start, double End, int Layer, string Text)> lines, int width, int height)
+    {
         var sb = new StringBuilder();
         sb.Append("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nScaledBorderAndShadow: yes\n");
         sb.Append($"PlayResX: {width}\nPlayResY: {height}\n\n");

@@ -753,6 +753,9 @@ function Appearance() {
       <Row label="Show driving data over the video" hint="Speed, gear, pedals, steering, turn signals and g-force, from clips that carry them (recent car software, while driving). Press H in the player to switch it.">
         <Toggle checked={prefs.hud} onChange={(on) => setPref('hud', on)} label="Show driving data over the video" />
       </Row>
+      <Row label="Show the date and time over the video" hint="In the top right corner, from the times in the car's clips. Press D in the player to switch it.">
+        <Toggle checked={prefs.clock} onChange={(on) => setPref('clock', on)} label="Show the date and time over the video" />
+      </Row>
     </Section>
   )
 }

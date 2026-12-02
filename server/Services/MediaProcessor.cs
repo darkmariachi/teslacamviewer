@@ -5,8 +5,8 @@ using TeslaCam.Data;
 
 namespace TeslaCam.Services;
 
-/// <summary>What to export. Hud draws the car's driving data over the video, in mph or km/h.</summary>
-public record ExportArgs(string Camera, double Start, double End, bool Hud = false, string? SpeedUnit = null);
+/// <summary>What to export. Hud draws the car's driving data over the video, in mph or km/h; Clock the date and time.</summary>
+public record ExportArgs(string Camera, double Start, double End, bool Hud = false, string? SpeedUnit = null, bool Clock = false);
 
 /// <summary>The driving data to draw over an export.</summary>
 internal record HudOptions(List<DriveDataSegment> Data, bool Mph);
@@ -215,11 +215,11 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
         if (args.Camera == "grid")
         {
             var (cells, columns) = Cameras.GridLayout(Cameras.Parse(ev.Cameras));
-            await BuildAsync(ev, cells, columns, ranges, output, 720, 30, 23, progress, ct, hud);
+            await BuildAsync(ev, cells, columns, ranges, output, 720, 30, 23, progress, ct, hud, args.Clock);
         }
         else
         {
-            await BuildAsync(ev, [args.Camera], 1, ranges, output, null, 30, 21, progress, ct, hud);
+            await BuildAsync(ev, [args.Camera], 1, ranges, output, null, 30, 21, progress, ct, hud, args.Clock);
         }
     }
 
@@ -230,7 +230,7 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
     /// Working per segment keeps cameras aligned even when a file is missing or lengths differ.
     /// </summary>
     private async Task BuildAsync(Event ev, string[] cells, int columns, List<PartRange> ranges, string output,
-        int? cellHeight, int fps, int quality, Action<double> progress, CancellationToken ct, HudOptions? hud = null)
+        int? cellHeight, int fps, int quality, Action<double> progress, CancellationToken ct, HudOptions? hud = null, bool clock = false)
     {
         if (ranges.Count == 0) throw new InvalidOperationException("Nothing to encode");
         var encoder = await ffmpeg.ResolveEncoderAsync(ct);
@@ -247,7 +247,7 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
                 var range = ranges[i];
                 var part = Path.Combine(workDir, $"part_{i:000}.mp4");
                 var before = finished;
-                var overlay = hud != null ? await HudFilterAsync(hud, range, FrameSize(cells, columns, range, cellHeight), Path.Combine(workDir, $"part_{i:000}.ass"), ct) : null;
+                var overlay = await OverlayAsync(hud, clock, range, FrameSize(cells, columns, range, cellHeight), Path.Combine(workDir, $"part_{i:000}"), ct);
                 var args = cells.Length == 1
                     ? SingleArgs(ev, cells[0], range, encoder, cellHeight, fps, quality, part, overlay)
                     : GridArgs(ev, cells, columns, range, encoder, cellHeight ?? 480, fps, quality, part, overlay);
@@ -286,15 +286,25 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
         return ((int)Math.Round(w * (double)height / srcH / 2) * 2, height);
     }
 
-    /// <summary>Writes the HUD for one part as a subtitle file and returns the filter that burns it in, or null without data.</summary>
-    private static async Task<string?> HudFilterAsync(HudOptions hud, PartRange range, (int Width, int Height) size, string assPath, CancellationToken ct)
+    /// <summary>
+    /// Writes what is drawn over one part (the HUD where there is data, the clock if asked for) as subtitle files and
+    /// returns the filters that burn them in, or null when there is nothing to draw.
+    /// </summary>
+    private static async Task<string?> OverlayAsync(HudOptions? hud, bool clock, PartRange range, (int Width, int Height) size, string basePath, CancellationToken ct)
     {
-        var seg = hud.Data.FirstOrDefault(d => d.Index == range.Segment.Index);
-        var ass = seg == null ? null : HudSubtitles.Build(seg, range.Start, range.Duration, size.Width, size.Height, hud.Mph);
-        if (ass == null) return null;
-        await File.WriteAllTextAsync(assPath, ass, ct);
-        // Filter option values need their colons escaped (C:/ on Windows) and the whole path quoted.
-        return $"ass=filename='{assPath.Replace('\\', '/').Replace(":", "\\:")}'";
+        var filters = new List<string>();
+        async Task Add(string? ass, string path)
+        {
+            if (ass == null) return;
+            await File.WriteAllTextAsync(path, ass, ct);
+            // Filter option values need their colons escaped (C:/ on Windows) and the whole path quoted.
+            filters.Add($"ass=filename='{path.Replace('\\', '/').Replace(":", "\\:")}'");
+        }
+        if (hud?.Data.FirstOrDefault(d => d.Index == range.Segment.Index) is { } seg)
+            await Add(HudSubtitles.Build(seg, range.Start, range.Duration, size.Width, size.Height, hud.Mph), basePath + ".ass");
+        if (clock)
+            await Add(HudSubtitles.BuildClock(range.Segment.StartTime.AddSeconds(range.Start), range.Duration, size.Width, size.Height), basePath + "_clock.ass");
+        return filters.Count > 0 ? string.Join(',', filters) : null;
     }
 
     private List<string>? SingleArgs(Event ev, string camera, PartRange range, string encoder, int? height, int fps, int quality, string output, string? overlay = null)

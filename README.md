@@ -48,6 +48,7 @@ Your clips stay on your own computer. There is no account, no cloud and no telem
 - The car's own driving data over the video (speed, gear, pedals, steering, turn signals, Autopilot, heading and
   g-force) for clips recorded on recent Tesla software, with the route on a map that follows playback, and
   optionally drawn into exported clips
+- The date and time over the video, and in exported clips if you want it
 - Import from the car's USB drive, skipping what you already have, and optionally clear the drive afterwards
 - Hover a card to play the car's own few seconds around the trigger, on cars new enough to save them
 - Merged grid videos that play well on a phone and are easy to share, plus clip export from any range
@@ -255,7 +256,8 @@ website can open, so they can't be shown here.
   the drive each event happened during.
 - **Player.** Click any camera to make it the main view, or switch to the merged grid. Playback starts just
   before the trigger, which is marked on the timeline.
-- **Exporting.** The scissors pick a range on the timeline; export it from one camera or as a grid.
+- **Exporting.** The scissors pick a range on the timeline; export it from one camera or as a grid,
+  with the date and time and the driving data drawn in if you tick them.
 - **Keeping only part of an event.** With a range picked, "Keep only this" cuts every camera's clips down to
   it to save space. The footage outside moves to the trash folder; the cut is made without re-encoding, so it
   lands on a keyframe and may keep a second or two more than asked.
@@ -280,6 +282,8 @@ website can open, so they can't be shown here.
 | `1`–`6`           | Choose a camera                |
 | `G`               | Merged view                    |
 | `T`               | Jump to the trigger            |
+| `H`               | Show or hide the driving data  |
+| `D`               | Show or hide the date and time |
 | `F`               | Full screen                    |
 
 ## teslausb

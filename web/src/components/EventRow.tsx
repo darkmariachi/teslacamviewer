@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Camera, Check, FolderHeart, LayoutGrid, MapPin, Route, Star, StickyNote, Video } from 'lucide-react'
+import { Archive, Camera, Check, FolderHeart, LayoutGrid, MapPin, Route, Star, StickyNote, Video } from 'lucide-react'
 import { api, eventClipUrl, thumbUrl, type EventSummary } from '../api'
 import { cameraLabel, cx, eventTitle, formatClock, formatSpeed, formatTime, formatTripDistance, placeOf, TYPE_LABEL } from '../lib/format'
 import type { EventDrive } from '../lib/drives'
@@ -120,6 +120,11 @@ export function EventRow({ event, drive, selecting, selected, onToggleSelect, on
           ))}
         <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
           <Tag className={TYPE_STYLE[event.type]}>{TYPE_LABEL[event.type]}</Tag>
+          {event.archived && (
+            <Tag>
+              <Archive className="size-3" /> Archive
+            </Tag>
+          )}
           {event.cameras.length > 1 && (
             <Tag>
               <Camera className="size-3" /> {event.cameras.length} cameras
