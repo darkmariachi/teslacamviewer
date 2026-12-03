@@ -109,6 +109,7 @@ been run on Windows 11. Here is what has and has not been tried.
 | HEVC clips                                                  | Built; not yet tried with real HEVC footage    |
 | macOS                                                       | Not yet: needs Apple code signing              |
 | car-logger (car state over Bluetooth, on the teslausb Pi)   | Experimental; tried on one car, two drives    |
+| car-logger's ready-built package and guided installer       | Not tried on a Pi yet                         |
 | Driving data HUD, drive routes and places from the clips    | New; tried with one 2023 Model Y's clips       |
 | Light theme                                                 | New                                            |
 | Archive folder (`TESLACAM_ARCHIVE_ROOT`) and Archive action | New; tested with generated clips               |
@@ -316,7 +317,8 @@ without a login. "Upload now" asks teslausb to start archiving immediately.
 
 [car-logger](car-logger/README.md) is an optional program for the same Pi. With a key paired to the car over
 Bluetooth, it logs battery, charging, location while driving, locks and doors, climate and tire pressure, with
-no cloud service or Tesla account. Paste the token it creates into **Admin → Car**, and whenever the car is
+no cloud service or Tesla account. Releases after 2.1.0 come with a ready-built download for the Pi, and its
+installer guides you through the pairing. Paste the token it shows into **Admin → Car**, and whenever the car is
 home the app collects the readings, and a **Car** page appears in the menu: a drawing of the car with each tire's
 pressure and anything open, the lock and Sentry, the battery and charging, cabin temperature, two weeks of
 battery level. A **Drives** tab lists the last 30 days; each drive has its route on a map (click its start or

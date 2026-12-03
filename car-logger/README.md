@@ -33,47 +33,48 @@ time on home Wi-Fi, so away from home its time is wrong. The log is capped at 15
 
 ## Setting it up
 
-You need SSH access to the Pi as root, the car's VIN, and a key card.
+You need SSH access to the Pi as root, the car's VIN, and a key card. Do it with the Pi on your home Wi-Fi and the
+car close by, because the last step happens in the driver's seat.
 
-1. Build the tools for the Pi (on any computer with Go):
-
-   ```bash
-   git clone --depth 1 --branch v0.4.1 https://github.com/teslamotors/vehicle-command
-   cd vehicle-command
-   GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o tesla-control ./cmd/tesla-control
-   GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o tesla-keygen ./cmd/tesla-keygen
-   ```
-
-   and car-logger itself, from this folder:
+1. Log in to the Pi as root (`sudo -i`) and download the package. It comes with each release after 2.1.0, with
+   car-logger and Tesla's two key tools inside:
 
    ```bash
-   GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o car-logger .
+   cd /tmp
+   curl -L https://github.com/darkmariachi/teslacamviewer/releases/latest/download/car-logger-$(dpkg --print-architecture).tar.gz | tar xz
    ```
 
-2. Copy `tesla-control` and `tesla-keygen` to `/mutable/tesla/` on the Pi (only root should read that folder),
-   then make a key and save the VIN there:
+   If that fails with a 404, the latest release has no package yet: [build it yourself](#building-it-yourself).
+
+2. Run the installer and follow what it asks:
 
    ```bash
-   cd /mutable/tesla
-   ./tesla-keygen -key-file private.pem -output public.pem create
-   echo YOUR_VIN > vin
+   cd car-logger
+   ./install.sh
    ```
 
-3. Sit in the car with your key card and pair the key. `vehicle_monitor` is the role for reading state:
+   It makes a key on the Pi, asks for the VIN, and sends the key to the car over Bluetooth. Tap your key card on
+   the console and approve the key on the car's screen. The key gets the `vehicle_monitor` role, which can read the
+   car's state but not unlock or drive it. Then the installer starts the service and shows the token for TeslaCam
+   Viewer.
 
-   ```bash
-   ./tesla-control -ble -vin "$(cat vin)" add-key-request public.pem vehicle_monitor cloud_key
-   ```
+If something goes wrong, run `./install.sh` again: it carries on where it stopped. To update, download the new
+package and run its `./install.sh`; the key, the VIN, the token and the log are kept, and the car is not paired
+again. A full teslausb re-setup may remove the service, and running the installer again puts it back.
 
-   Tap the card on the console and approve the new key on the screen. Check it works:
+Everything it needs is in `/mutable/tesla`, which only root can read.
 
-   ```bash
-   ./tesla-control -ble -vin "$(cat vin)" -key-file private.pem state charge
-   ```
+### Building it yourself
 
-4. Copy `car-logger`, `car-logger.service` and `install.sh` to a folder on the Pi and run `./install.sh` as
-   root. It installs the service and starts it. A full teslausb re-setup may remove the service; run the script
-   again to put it back.
+On Linux (or WSL) with Go, from this folder:
+
+```bash
+./package.sh
+```
+
+That makes the same two packages in `dist/`: `car-logger-arm64.tar.gz` for a 64-bit system on the Pi, and
+`car-logger-armhf.tar.gz` for a 32-bit one. Copy the right one to `/tmp` on the Pi, unpack it with `tar xzf`, and go
+on with step 2.
 
 ## Collecting the log in TeslaCam
 

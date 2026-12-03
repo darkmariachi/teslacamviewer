@@ -1,7 +1,7 @@
 name: Build desktop app
 
 # Runs by hand (Actions tab, "Run workflow"), for every version tag such as v2.0.0, and for pull requests
-# that change the desktop app. A tag also creates a draft release with the installers attached.
+# that change the desktop app or car-logger. A tag also creates a draft release with the installers attached.
 on:
   workflow_dispatch:
   push:
@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - desktop/**
+      - car-logger/**
       - .github/workflows/build.yml
 
 permissions:
@@ -73,10 +74,26 @@ jobs:
             desktop/dist/*.blockmap
             desktop/dist/latest*.yml
 
+  car-logger:
+    name: Build (car-logger)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: car-logger/go.mod
+          cache-dependency-path: car-logger/go.sum
+      - run: car-logger/package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: car-logger
+          if-no-files-found: error
+          path: car-logger/dist/*.tar.gz
+
   release:
     name: Draft release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, car-logger]
     runs-on: ubuntu-latest
     permissions:
       contents: write
