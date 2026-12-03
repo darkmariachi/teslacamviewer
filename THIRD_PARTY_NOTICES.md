@@ -40,6 +40,9 @@ Debian (https://packages.debian.org/source/stable/ffmpeg).
 
 ## Included in car-logger (the optional program for the teslausb Pi)
 
+The download for the Pi also has Tesla's `tesla-control` and `tesla-keygen`, built unchanged from vehicle-command.
+Every licence text is in its `licenses` folder.
+
 | Component | Licence |
 | --- | --- |
 | [Tesla vehicle-command](https://github.com/teslamotors/vehicle-command) | Apache 2.0 |
@@ -51,6 +54,11 @@ Debian (https://packages.debian.org/source/stable/ffmpeg).
 | [go-colorable](https://github.com/mattn/go-colorable), [go-isatty](https://github.com/mattn/go-isatty) | MIT |
 | [logxi](https://github.com/mgutz/logxi), [ansi](https://github.com/mgutz/ansi) | MIT |
 | [pkg/errors](https://github.com/pkg/errors) | BSD 2-Clause |
+| [keyring](https://github.com/99designs/keyring), [go-libsecret](https://github.com/gsterjov/go-libsecret), [jose2go](https://github.com/dvsekhvalnov/jose2go), [percent](https://github.com/mtibben/percent) (tools only) | MIT |
+| [dbus](https://github.com/godbus/dbus) (tools only) | BSD 2-Clause |
+| [shlex](https://github.com/google/shlex) (tools only) | Apache 2.0 |
+| [golang.org/x/term](https://pkg.go.dev/golang.org/x/term) (tools only) | BSD 3-Clause |
+| [Go](https://go.dev) standard library | BSD 3-Clause |
 
 ## Map data
 
