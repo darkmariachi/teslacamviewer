@@ -34,6 +34,7 @@ builder.Services.AddSingleton<TrashService>();
 builder.Services.AddSingleton<EventArchive>();
 builder.Services.AddSingleton<RangeKeeper>();
 builder.Services.AddSingleton<CarLogService>();
+builder.Services.AddSingleton<TeslaMateService>();
 builder.Services.AddSingleton<ArchiverService>();
 builder.Services.AddSingleton<ImportService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Scanner>());

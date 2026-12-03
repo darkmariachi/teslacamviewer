@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import { api, type CarDriveDetail } from '../api'
+import { api, ApiError, carQuery, type CarDriveDetail } from '../api'
 import {
   formatDate,
   formatDuration,
@@ -39,7 +39,9 @@ export default function DrivePage() {
       {drive.isPending ? (
         <Spinner />
       ) : drive.isError || !drive.data ? (
-        <Card className="p-8 text-center text-sm text-dim">This drive isn't in the car's readings any more.</Card>
+        <Card className="p-8 text-center text-sm text-dim">
+          {drive.error instanceof ApiError && drive.error.status !== 404 ? drive.error.message : "This drive isn't in the car's readings any more."}
+        </Card>
       ) : (
         <DriveView drive={drive.data} />
       )}
@@ -70,6 +72,7 @@ function Title({ drive: { summary: d } }: { drive: CarDriveDetail }) {
 
 function DriveView({ drive }: { drive: CarDriveDetail }) {
   const { summary: d, stats: s } = drive
+  const teslaMate = useQuery(carQuery).data?.source === 'teslamate'
   const [hover, setHover] = useState<number | null>(null)
   const start = new Date(d.start).getTime()
   const end = new Date(d.end).getTime()
@@ -156,8 +159,9 @@ function DriveView({ drive }: { drive: CarDriveDetail }) {
         </div>
       </Card>
       <p className="text-[12px] text-faint">
-        car-logger reads speed and power about every 15 seconds, so short bursts between readings don't show, and energy is an
-        estimate from those readings.
+        {teslaMate
+          ? "From TeslaMate. Energy used is TeslaMate's estimate from the range the car lost; regen is worked out from its power readings."
+          : "car-logger reads speed and power about every 15 seconds, so short bursts between readings don't show, and energy is an estimate from those readings."}
       </p>
     </>
   )

@@ -15,6 +15,9 @@ contact its authors or any service they run. Your clips stay on your own compute
 - **Your teslausb device, only if you turn on teslausb** and enter its address. The app asks it for its status
   every 30 seconds and reads the end of its archive log every couple of minutes, on your own network. It keeps
   health readings (temperature, supply voltage, Wi-Fi strength) for 90 days in its own database.
+- **Your TeslaMate database, only if you connect it.** The app reads drives, positions, charging and the car's last
+  state from the address you enter, and never writes to it. Nothing is asked of TeslaMate itself or of Tesla. The
+  connection is encrypted only if the database offers it, so keep it on your own network.
 - **A webhook address, only if you enter one.** Each new Sentry event's time, place, reason and coordinates are
   sent there.
 
@@ -35,6 +38,10 @@ contact its authors or any service they run. Your clips stay on your own compute
   it drives, on the Pi in `/mutable/car-log`. It talks to the car over Bluetooth and sends nothing over the
   internet. If you give the app its token, the app collects the readings over your home network and keeps them in
   `teslacam.db`; the Pi then deletes them. See [car-logger/README.md](car-logger/README.md).
+
+- **The login for TeslaMate's database, only if you connect it**, in `teslacam.db`, readable by anyone who can read
+  that file. It is never sent back to the browser, and "Stop using TeslaMate" deletes it. The drives themselves stay
+  in TeslaMate; the app only keeps their routes in memory while it runs.
 
 ## What is in the footage
 

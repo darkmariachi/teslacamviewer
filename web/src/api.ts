@@ -234,7 +234,7 @@ export interface ArchiverSync {
   filesArchived: number | null
 }
 
-/** The car's state from car-logger on the teslausb Pi. Times are UTC; distances in miles, pressures in bar. */
+/** The car's state, from car-logger on the teslausb Pi or from TeslaMate. Times are UTC; distances in miles, pressures in bar. */
 export interface CarNow {
   battery: { at: string | null; level: number | null; rangeMiles: number | null; charging: string | null; limit: number | null; chargerPowerKw: number | null; rateMph: number | null; energyAddedKwh: number | null; portOpen: boolean | null } | null
   closures: { at: string | null; locked: boolean | null; sentry: string | null; userPresent: boolean | null; open: string[] } | null
@@ -242,11 +242,14 @@ export interface CarNow {
   tires: { at: string | null; frontLeft: number | null; frontRight: number | null; rearLeft: number | null; rearRight: number | null; warnings: string[] } | null
   software: { at: string | null; status: string | null; version: string | null } | null
   drive: { at: string | null; odometerMiles: number | null; gear: string | null; speedMph: number | null } | null
-  body: { at: string | null; locked: boolean; asleep: boolean; userPresent: boolean } | null
+  body: { at: string | null; locked: boolean | null; asleep: boolean; userPresent: boolean | null } | null
 }
 
 export interface CarStatus {
+  source: 'carLogger' | 'teslamate'
   configured: boolean
+  /** Whether the Car page has something to show, which is when it appears in the menu. */
+  hasData: boolean
   url: string | null
   /** Whether the Pi (and so car-logger) is on the home network right now. */
   home: boolean
@@ -259,9 +262,35 @@ export interface CarStatus {
   battery: { at: string; level: number; rangeMiles: number | null }[]
 }
 
-/** A drive pieced together from car-logger's readings. Times are UTC; the route is [longitude, latitude] pairs. */
+/** How the app reaches TeslaMate's database. The password stays on the server; only whether there is one comes back. */
+export interface TeslaMateStatus {
+  enabled: boolean
+  host: string
+  port: number
+  database: string
+  user: string
+  carId: number | null
+  hasPassword: boolean
+}
+
+export interface TeslaMateInput {
+  host: string
+  port: number
+  database: string
+  user: string
+  /** Empty keeps the saved one. */
+  password: string
+  carId: number | null
+}
+
+export interface TeslaMateCar {
+  id: number
+  name: string
+}
+
+/** A drive, pieced together from car-logger's readings or read from TeslaMate. Times are UTC; the route is [longitude, latitude] pairs. */
 export interface CarDriveSummary {
-  /** The start time in Unix milliseconds. */
+  /** The start time in Unix milliseconds with car-logger; TeslaMate's own id with TeslaMate. */
   id: number
   start: string
   end: string
@@ -270,7 +299,7 @@ export interface CarDriveSummary {
   batteryEnd: number | null
   maxSpeedMph: number | null
   avgSpeedMph: number | null
-  /** Net energy from the battery, adding up the car's power readings; regen is already taken off. */
+  /** Net energy from the battery, with regen already taken off. */
   energyKwh: number | null
   from: string | null
   to: string | null
@@ -295,7 +324,7 @@ export interface CarDriveDetail {
     outsideC: number | null
     maxPowerKw: number | null
   }
-  /** About every 15 seconds; power is negative while regenerative braking. */
+  /** About every 15 seconds with car-logger, often more with TeslaMate; power is negative while regenerative braking. */
   samples: { at: string; speedMph: number | null; powerKw: number | null }[]
   points: { at: string; lon: number; lat: number; elevationM: number | null }[]
 }
@@ -645,9 +674,13 @@ export const api = {
   carSync: () => request<{ added: number }>('POST', '/api/car/sync'),
   carDrives: (days = 30) => request<CarDriveSummary[]>('GET', `/api/car/drives?days=${days}`),
   carDrive: (id: number) => request<CarDriveDetail>('GET', `/api/car/drives/${id}`),
+  teslaMate: () => request<TeslaMateStatus>('GET', '/api/car/teslamate'),
+  teslaMateTest: (input: TeslaMateInput) => request<{ cars: TeslaMateCar[] }>('POST', '/api/car/teslamate/test', input),
+  teslaMateSave: (input: TeslaMateInput) => request<TeslaMateStatus>('PUT', '/api/car/teslamate', input),
+  teslaMateOff: () => request<void>('DELETE', '/api/car/teslamate'),
 }
 
-/** The car's state from car-logger; shared so the sidebar and the Car page use one cache entry. */
+/** The car's state; shared so the sidebar and the Car page use one cache entry. */
 export const carQuery = { queryKey: ['car'], queryFn: () => api.car(), refetchInterval: 30_000 } as const
 
 /** The last month of drives, for the Drives tab and the Car page's last-drive card. */

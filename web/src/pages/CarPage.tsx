@@ -36,16 +36,19 @@ export default function CarPage() {
   if (car.isPending) return <Spinner />
   const c = car.data
   if (!c?.configured || !c.now) {
+    const teslaMate = c?.source === 'teslamate'
     return (
       <div className="mx-auto max-w-xl py-16 text-center">
         <h1 className="text-2xl font-semibold">Car</h1>
         <p className="mt-2 text-sm text-dim">
-          {c?.configured
-            ? 'No readings yet. They arrive the next time the car is home and car-logger answers.'
-            : 'This page shows the car once car-logger runs on the teslausb Pi and its token is in Admin → Car.'}
+          {teslaMate
+            ? (c.error ?? 'TeslaMate has no readings of this car yet.')
+            : c?.configured
+              ? 'No readings yet. They arrive the next time the car is home and car-logger answers.'
+              : 'This page shows the car once car-logger runs on the teslausb Pi and its token is in Admin → Car, or TeslaMate is connected in Admin → Settings.'}
         </p>
-        <Link to="/admin?tab=car" className="mt-4 inline-block text-sm text-fg underline">
-          Open Admin → Car
+        <Link to={teslaMate ? '/admin?tab=settings' : '/admin?tab=car'} className="mt-4 inline-block text-sm text-fg underline">
+          {teslaMate ? 'Open Admin → Settings' : 'Open Admin → Car'}
         </Link>
       </div>
     )
@@ -56,6 +59,7 @@ export default function CarPage() {
 function CarView({ status, now }: { status: CarStatus; now: CarNow }) {
   const queryClient = useQueryClient()
   const [syncing, setSyncing] = useState(false)
+  const teslaMate = status.source === 'teslamate'
   const { battery, closures, climate, tires, software, drive, body } = now
   // The body check is the freshest: it runs even while the car sleeps.
   const locked = body?.locked ?? closures?.locked ?? null
@@ -79,7 +83,7 @@ function CarView({ status, now }: { status: CarStatus; now: CarNow }) {
             Last reading {formatRelative(status.lastReading)}
             {status.lastReading && <span className="text-faint"> · {formatDateTime(status.lastReading)}</span>}
           </p>
-          {!status.home && (
+          {!teslaMate && !status.home && (
             <p className="mt-1 text-sm text-dim">
               The car is away{status.lastHome && ` (left ${formatRelative(status.lastHome)})`}. These are its last readings; car-logger keeps
               recording, and the rest arrive when it's back home.
@@ -127,9 +131,12 @@ function CarView({ status, now }: { status: CarStatus; now: CarNow }) {
               }}
             />
           </div>
-          <p className={cx('mt-1 text-center text-sm', open.length || tires?.warnings.length ? 'text-warn' : 'text-dim')}>
-            {statusLine(open, tires?.warnings ?? [])}
-          </p>
+          {/* TeslaMate doesn't keep doors, windows or tire warnings, so nothing can be said about them. */}
+          {closures && (
+            <p className={cx('mt-1 text-center text-sm', open.length || tires?.warnings.length ? 'text-warn' : 'text-dim')}>
+              {statusLine(open, tires?.warnings ?? [])}
+            </p>
+          )}
           {tires?.at && <p className="mt-1 text-center text-[12px] text-faint">Tire pressures as of {formatRelative(tires.at)}</p>}
         </Card>
 
@@ -142,7 +149,9 @@ function CarView({ status, now }: { status: CarStatus; now: CarNow }) {
             <Stat icon={<Download className="size-4" />} label="Software" value={softwareText(software)} small />
           </div>
           <p className="text-[12px] text-faint">
-            Collected from car-logger on the teslausb Pi while the car is home · {status.readings.toLocaleString()} readings
+            {teslaMate
+              ? 'Read from TeslaMate, which does not record doors, locks or Sentry'
+              : `Collected from car-logger on the teslausb Pi while the car is home · ${status.readings.toLocaleString()} readings`}
           </p>
         </div>
       </div>
@@ -205,7 +214,7 @@ function BatteryCard({ battery }: { battery: CarNow['battery'] }) {
             )}
           </div>
           <div className="mt-2 flex justify-between text-[13px] text-dim">
-            <span className={cx(charging && 'text-ok')}>{chargingText(battery!)}</span>
+            {battery?.charging && <span className={cx(charging && 'text-ok')}>{chargingText(battery)}</span>}
             {battery?.limit != null && <span>Limit {battery.limit}%</span>}
           </div>
           {battery?.at && <p className="mt-1 text-[12px] text-faint">As of {formatRelative(battery.at)}</p>}
@@ -218,14 +227,15 @@ function BatteryCard({ battery }: { battery: CarNow['battery'] }) {
 }
 
 function chargingText(b: NonNullable<CarNow['battery']>): string {
-  const state = b.charging ? (CHARGING[b.charging] ?? b.charging) : 'Charging state unknown'
+  const state = CHARGING[b.charging ?? ''] ?? b.charging ?? ''
   if (b.charging !== 'Charging') return b.portOpen && b.charging === 'Disconnected' ? `${state}, charge port open` : state
   const parts = [b.chargerPowerKw ? `${b.chargerPowerKw} kW` : null, b.rateMph ? `+${formatDistance(b.rateMph)}/h` : null]
   return [state, ...parts].filter(Boolean).join(' · ')
 }
 
 function softwareText(s: CarNow['software']): string {
-  if (!s?.status) return '–'
+  // TeslaMate knows the version the car runs, but not whether an update waits.
+  if (!s?.status) return s?.version ?? '–'
   switch (s.status) {
     case 'Available':
       return s.version ? `${s.version} ready` : 'Update ready'

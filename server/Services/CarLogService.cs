@@ -25,14 +25,15 @@ public record CarClimate(DateTime? At, double? InsideC, double? OutsideC, bool? 
 public record CarTires(DateTime? At, double? FrontLeft, double? FrontRight, double? RearLeft, double? RearRight, List<string> Warnings);
 public record CarSoftware(DateTime? At, string? Status, string? Version);
 public record CarDrive(DateTime? At, double? OdometerMiles, string? Gear, double? SpeedMph);
-public record CarBody(DateTime? At, bool Locked, bool Asleep, bool UserPresent);
+/// <summary>TeslaMate knows whether the car sleeps, but not the lock or who is inside.</summary>
+public record CarBody(DateTime? At, bool? Locked, bool Asleep, bool? UserPresent);
 
 /// <summary>
 /// Collects car-logger's readings from the teslausb Pi while the car is home, and turns the latest ones
 /// into a summary. The Pi keeps its log until a page has been saved here, so a sync cut short when the car
 /// leaves just continues next time.
 /// </summary>
-public class CarLogService(IDbContextFactory<AppDb> dbf, SettingsService settings, IHttpClientFactory http, ILogger<CarLogService> log)
+public class CarLogService(IDbContextFactory<AppDb> dbf, SettingsService settings, IHttpClientFactory http, ILogger<CarLogService> log) : ICarSource
 {
     public const int Port = 8722;
     private const string CursorKey = "carLoggerCursor";
@@ -205,7 +206,7 @@ public class CarLogService(IDbContextFactory<AppDb> dbf, SettingsService setting
         return now;
     }
 
-    public record BatteryPoint(DateTime At, int Level, double? RangeMiles);
+    public async Task<CarOverview> OverviewAsync(CancellationToken ct) => new(await NowAsync(ct), await BatteryHistoryAsync(14, ct));
 
     /// <summary>Battery level over the last days, thinned out to a few hundred points for the chart.</summary>
     public async Task<List<BatteryPoint>> BatteryHistoryAsync(int days, CancellationToken ct = default)

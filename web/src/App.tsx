@@ -22,7 +22,7 @@ import DrivePage from './pages/DrivePage'
 
 const NAV = [
   { to: '/', label: 'Events', icon: Video, end: true },
-  // Only once car-logger is set up and has sent something; see Shell.
+  // Only once car-logger has sent something or TeslaMate is connected; see Shell.
   { to: '/car', label: 'Car', icon: Car, needsCar: true },
   { to: '/map', label: 'Map', icon: MapIcon },
   { to: '/collections', label: 'Collections', icon: FolderHeart },
@@ -114,7 +114,7 @@ function Logo() {
 function Shell({ children, banner }: { children: React.ReactNode; banner?: React.ReactNode }) {
   const location = useLocation()
   const car = useQuery({ ...carQuery, refetchInterval: 5 * 60_000 })
-  const hasCar = car.data?.configured === true && car.data.readings > 0
+  const hasCar = car.data?.hasData === true
   const nav = NAV.filter((n) => !n.needsCar || hasCar)
   // The map fills the screen; everything else gets normal page padding.
   const flush = location.pathname === '/map'

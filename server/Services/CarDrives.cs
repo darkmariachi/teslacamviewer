@@ -4,8 +4,9 @@ using TeslaCam.Data;
 namespace TeslaCam.Services;
 
 /// <summary>
-/// One drive, pieced together from car-logger's readings. Id is the start time in Unix milliseconds, which is
-/// stable as long as the readings are. The route is [longitude, latitude] pairs (the order maps use).
+/// One drive. From car-logger it is pieced together from readings and Id is the start time in Unix milliseconds,
+/// which is stable as long as the readings are; from TeslaMate, Id is TeslaMate's own. The route is
+/// [longitude, latitude] pairs (the order maps use).
 /// </summary>
 public record DriveSummary(long Id, DateTime Start, DateTime End, double? Miles, int? BatteryStart, int? BatteryEnd, double? MaxSpeedMph,
     double? AvgSpeedMph, double? EnergyKwh, string? From, string? To, List<double[]> Route);
@@ -128,7 +129,7 @@ public static class CarDrives
         return drives;
     }
 
-    private static DriveStats Stats(DateTime start, DateTime end, double? miles, List<DriveSample> samples, List<DrivePoint> points, double? outsideC)
+    internal static DriveStats Stats(DateTime start, DateTime end, double? miles, List<DriveSample> samples, List<DrivePoint> points, double? outsideC)
     {
         var duration = end - start;
         // Time between two readings counts as moving if the car was moving at either end of it.
@@ -198,7 +199,7 @@ public static class CarDrives
         return doc.RootElement.TryGetProperty(group, out var g) ? pick(g) : null;
     }
 
-    private static List<double[]> Thin(List<double[]> route)
+    internal static List<double[]> Thin(List<double[]> route)
     {
         if (route.Count <= MaxRoutePoints) return route;
         var step = (double)route.Count / MaxRoutePoints;
