@@ -352,11 +352,18 @@ public sealed class TeslaMateService(SettingsService settings) : ICarSource, IDi
         }
         catch (Exception ex) when (ex is NpgsqlException or SocketException or TimeoutException)
         {
-            throw new CarSourceException(ex.InnerException is TimeoutException || ex is TimeoutException
+            throw new CarSourceException((ex.InnerException is TimeoutException || ex is TimeoutException
                 ? "TeslaMate's database took too long to answer."
-                : "Couldn't reach TeslaMate's database. Check the address and port, and that the database accepts connections from this computer.", ex);
+                : "Couldn't reach TeslaMate's database. Check the address and port, and that the database accepts connections from this computer.") + SameHostHint, ex);
         }
     }
+
+    // A container usually can't reach a port published on its own host's LAN address: the connection just hangs. That is
+    // the common mistake when both run in Docker on one machine, so say so there. Microsoft's .NET images set this variable.
+    private static string SameHostHint =>
+        Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true"
+            ? " If TeslaMate runs in Docker on the same machine as this app, the machine's own address won't work from here: join TeslaMate's Docker network and use the address database and port 5432 (see Help)."
+            : "";
 
     private static NpgsqlCommand Command(NpgsqlConnection db, string sql, params (string Name, object Value)[] parameters)
     {
