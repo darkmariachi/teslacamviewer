@@ -27,7 +27,10 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ffmpeg-'))
 const archive = path.join(work, asset.name)
 fs.writeFileSync(archive, Buffer.from(await (await fetch(asset.browser_download_url, { headers })).arrayBuffer()))
 if (asset.name.endsWith('.zip')) {
-  execSync(windows ? `powershell -NoProfile -Command "Expand-Archive -LiteralPath '${archive}' -DestinationPath '${work}'"` : `unzip -q "${archive}" -d "${work}"`)
+  // Windows' own tar also unpacks zips. Expand-Archive breaks when Windows PowerShell picks up PowerShell 7's modules,
+  // and a plain "tar" could be Git's, which can't read zips.
+  const unzip = windows ? `"${path.join(process.env.SystemRoot, 'System32', 'tar.exe')}" -xf "${archive}" -C "${work}"` : `unzip -q "${archive}" -d "${work}"`
+  execSync(unzip)
 } else {
   execSync(`tar -xJf "${archive}" -C "${work}"`)
 }
