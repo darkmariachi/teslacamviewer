@@ -304,8 +304,9 @@ export default function HelpPage() {
             </p>
             <ol>
               <li>
-                Set it up on the Pi and pair its key with your key card. The steps are in <Code>car-logger/README.md</Code> in the
-                project on GitHub.
+                Download the car-logger package for the Pi from the project's Releases page on GitHub and run its{' '}
+                <Code>install.sh</Code>. It asks for the car's VIN and guides you through pairing its key with your key card. The
+                steps are in <Code>car-logger/README.md</Code> in the project.
               </li>
               <li>
                 At the top of Admin → Car, choose Add the token, and paste the token car-logger created (<Code>/mutable/tesla/sync-token</Code>

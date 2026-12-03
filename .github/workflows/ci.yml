@@ -77,5 +77,6 @@ jobs:
           cache-dependency-path: car-logger/go.sum
       - run: go vet ./...
       - run: go test ./...
-      # The Pi is arm64; make sure it still builds for it.
-      - run: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o /dev/null .
+      # The download for the Pi, with Tesla's tools and every licence, the same way a release builds it.
+      - run: ./package.sh
+      - run: bash -n install.sh
