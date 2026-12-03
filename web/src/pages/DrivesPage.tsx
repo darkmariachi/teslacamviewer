@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, ChevronRight } from 'lucide-react'
-import { drivesQuery, type CarDriveSummary } from '../api'
+import { carQuery, drivesQuery, type CarDriveSummary } from '../api'
 import { formatDate, formatDuration, formatSpeed, formatTime, formatTripDistance } from '../lib/format'
 import { Card, Spinner } from '../components/ui'
 import { CarTabs } from '../components/CarTabs'
@@ -9,6 +9,7 @@ import { CarTabs } from '../components/CarTabs'
 /** The last month of drives, newest first, each leading to its own page. */
 export default function DrivesPage() {
   const drives = useQuery(drivesQuery)
+  const teslaMate = useQuery(carQuery).data?.source === 'teslamate'
   const list = drives.data ?? []
   const miles = list.reduce((sum, d) => sum + (d.miles ?? 0), 0)
   const seconds = list.reduce((sum, d) => sum + duration(d), 0)
@@ -19,15 +20,19 @@ export default function DrivesPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Car</h1>
-          <p className="mt-1 text-sm text-dim">Drives over the last 30 days, worked out from car-logger's readings.</p>
+          <p className="mt-1 text-sm text-dim">Drives over the last 30 days, {teslaMate ? 'from TeslaMate' : "worked out from car-logger's readings"}.</p>
         </div>
         <CarTabs />
       </div>
 
       {drives.isPending ? (
         <Spinner />
+      ) : drives.isError ? (
+        <Card className="p-8 text-center text-sm text-dim">{drives.error.message}</Card>
       ) : list.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-dim">No drives in the last 30 days. They show up once the car is back home after one.</Card>
+        <Card className="p-8 text-center text-sm text-dim">
+          No drives in the last 30 days.{!teslaMate && ' They show up once the car is back home after one.'}
+        </Card>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

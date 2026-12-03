@@ -9,6 +9,7 @@ import { cx, eventTitle, formatBytes, formatDateTime, formatDuration, formatRela
 import {
   Badge, Button, Card, ConfirmDialog, EmptyState, Field, IconButton, PageHeader, ProgressBar, Segmented, Spinner, Toggle, inputClass,
 } from '../components/ui'
+import TeslaMateSection from './TeslaMateSection'
 import CarTab from './CarTab'
 import { setPref, usePrefs } from '../lib/prefs'
 import { ChooseLibraryFolder } from '../components/Library'
@@ -661,6 +662,8 @@ function SettingsForm() {
           <Toggle label="Use teslausb" checked={draft.teslausbEnabled} onChange={(v) => set({ teslausbEnabled: v })} />
         </Row>
       </Section>
+
+      <TeslaMateSection />
 
       <Section title="Notifications" description="Get a call when the car records a new Sentry event, for example into a Home Assistant webhook.">
         <Field

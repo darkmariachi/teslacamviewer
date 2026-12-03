@@ -67,7 +67,7 @@ export default function MapPage() {
   const byId = useMemo(() => new Map((points.data ?? []).map((p) => [p.id, p])), [points.data])
   const byIdRef = useRef(byId)
   byIdRef.current = byId
-  // Drives come from car-logger; without it the query just comes back empty and nothing is drawn. They follow
+  // Drives come from car-logger or TeslaMate; without them the query just comes back empty and nothing is drawn. They follow
   // the time period; the other filters are about events.
   const drives = useQuery({ queryKey: ['car', 'drives', days ?? 365], queryFn: () => api.carDrives(days ?? 365), retry: false })
   const driveList = useMemo(
@@ -356,7 +356,7 @@ export default function MapPage() {
               setShowDrives((v) => !v)
             }}
             aria-pressed={showDrives}
-            title="Drives recorded by car-logger, for the same time period"
+            title="Drives from car-logger or TeslaMate, for the same time period"
             className={cx(
               'pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium backdrop-blur transition-colors',
               showDrives ? 'border-blue/50 bg-blue/20 text-fg' : 'border-line bg-ink/80 text-dim hover:text-fg',

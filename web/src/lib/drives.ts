@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, carQuery, type EventSummary } from '../api'
 import { parseLocal } from './format'
 
-/** A car-logger drive an event belongs to, with where in it the event happened (0 at the start, 1 at the end). */
+/** A drive an event belongs to, with where in it the event happened (0 at the start, 1 at the end). */
 export interface EventDrive {
   to: string
   start: string
@@ -20,12 +20,12 @@ const DAYS = 90
 const SLACK_MS = 60_000
 
 /**
- * Finds the drive each event was recorded during, from car-logger's drives, fetched once for the last 90 days and
- * shared by every row. Without car-logger nothing is fetched and no event has a drive.
+ * Finds the drive each event was recorded during, from car-logger's or TeslaMate's drives, fetched once for the last 90
+ * days and shared by every row. Without either, nothing is fetched and no event has a drive.
  */
 export function useEventDrives() {
   const car = useQuery({ ...carQuery, refetchInterval: 5 * 60_000 })
-  const hasCar = car.data?.configured === true && car.data.readings > 0
+  const hasCar = car.data?.hasData === true
   const drives = useQuery({ queryKey: ['car', 'drives', DAYS], queryFn: () => api.carDrives(DAYS), enabled: hasCar, retry: false, staleTime: 60_000 })
 
   return (event: EventSummary): EventDrive | null => {

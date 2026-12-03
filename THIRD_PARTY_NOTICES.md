@@ -12,6 +12,7 @@ include, the software below. Each is the work of its authors and is used under i
 | [electron-updater](https://www.electron.build/auto-update) | MIT | https://github.com/electron-userland/electron-builder |
 | [.NET runtime and ASP.NET Core](https://dotnet.microsoft.com) | MIT | https://github.com/dotnet |
 | [Entity Framework Core](https://learn.microsoft.com/ef/core/) | MIT | https://github.com/dotnet/efcore |
+| [Npgsql](https://www.npgsql.org) | PostgreSQL License | https://github.com/npgsql/npgsql |
 | [SQLite](https://sqlite.org) | Public domain | https://sqlite.org |
 | [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) | Apache 2.0 | https://github.com/ericsink/SQLitePCL.raw |
 

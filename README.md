@@ -43,7 +43,7 @@ Your clips stay on your own computer. There is no account, no cloud and no telem
 
 - Every Sentry event, saved clip and drive as a card with a thumbnail, reason, place and time
 - A list view as well as the grid, showing which drive each event happened during, with a sketch of the route
-  (drives come from car-logger)
+  (drives come from car-logger or TeslaMate)
 - One timeline per event instead of one-minute files, with every camera playing in sync and the trigger marked
 - The car's own driving data over the video (speed, gear, pedals, steering, turn signals, Autopilot, heading and
   g-force) for clips recorded on recent Tesla software, with the route on a map that follows playback, and
@@ -110,6 +110,7 @@ been run on Windows 11. Here is what has and has not been tried.
 | macOS                                                       | Not yet: needs Apple code signing              |
 | car-logger (car state over Bluetooth, on the teslausb Pi)   | Experimental; tried on one car, two drives    |
 | car-logger's ready-built package and guided installer       | Not tried on a Pi yet                         |
+| Drives and car state from TeslaMate                         | New; tried with made-up data on TeslaMate 4.5  |
 | Driving data HUD, drive routes and places from the clips    | New; tried with one 2023 Model Y's clips       |
 | Light theme                                                 | New                                            |
 | Archive folder (`TESLACAM_ARCHIVE_ROOT`) and Archive action | New; tested with generated clips               |
@@ -120,7 +121,7 @@ If you try one of the rows that is not marked "Works", an issue saying how it we
 
 - [Status](#status) · [Desktop app](#desktop-app) · [Server](#server) · [Getting clips in](#getting-clips-in)
 - [Using it](#using-it) · [Keyboard shortcuts](#keyboard-shortcuts) · [teslausb](#teslausb) ·
-  [Sentry at home](#sentry-at-home) · [Using it from a phone](#using-it-from-a-phone)
+  [TeslaMate](#teslamate) · [Sentry at home](#sentry-at-home) · [Using it from a phone](#using-it-from-a-phone)
 - [Settings](#settings) · [Where things are stored](#where-things-are-stored) ·
   [Troubleshooting](#troubleshooting)
 - [Relationship to other projects](#relationship-to-other-projects) · [Development](#development)
@@ -253,8 +254,8 @@ website can open, so they can't be shown here.
 
 - **Library.** Filter by type, reason, place and date, search names, places and notes, and sort by date,
   length or size. "Select" applies favorites, collections, merging, trimming or deletion to many events at once.
-  The buttons next to Select switch between a grid of thumbnails and a list; with car-logger the list also shows
-  the drive each event happened during.
+  The buttons next to Select switch between a grid of thumbnails and a list; with car-logger or TeslaMate the
+  list also shows the drive each event happened during.
 - **Player.** Click any camera to make it the main view, or switch to the merged grid. Playback starts just
   before the trigger, which is marked on the timeline.
 - **Exporting.** The scissors pick a range on the timeline; export it from one camera or as a grid,
@@ -324,6 +325,60 @@ pressure and anything open, the lock and Sentry, the battery and charging, cabin
 battery level. A **Drives** tab lists the last 30 days; each drive has its route on a map (click its start or
 end to open that spot in Google Maps), speed and power charts tied to the map, and its energy use, regen, battery, stops and climb. Drives also show as lines on the
 **Map** page, where clicking one opens its numbers beside the map. Charging sessions come next.
+
+## TeslaMate
+
+If you already run [TeslaMate](https://github.com/teslamate-org/teslamate), the app can read your drives and the
+car's last state from its database, so you don't need car-logger (or teslausb). It shows the **Car** page, the
+**Drives** tab, drives on the **Map**, and the drive each event happened during in the list view. It is off until
+you set it up, and it works in the desktop app too.
+
+TeslaMate doesn't record doors, locks or Sentry, so those are left out, and the battery card shows no charge limit.
+Energy per drive is TeslaMate's own estimate. An install uses one source at a time: while TeslaMate is on, the pages
+don't show car-logger's readings, but the app keeps collecting them, so you can switch back.
+
+1. Give the app its own login that can only read. In TeslaMate's folder, open its database:
+
+   ```bash
+   docker compose exec database psql -U teslamate teslamate
+   ```
+
+   and run this with a password of your own:
+
+   ```sql
+   CREATE ROLE teslacam LOGIN PASSWORD 'choose-a-password';
+   GRANT USAGE ON SCHEMA public TO teslacam;
+   GRANT SELECT ON ALL TABLES IN SCHEMA public TO teslacam;
+   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO teslacam;
+   ```
+
+   The app opens every connection as read-only anyway, but this login can't change anything even by mistake. It can
+   read everything in those tables, including where the car has been.
+
+2. Make the database reachable, because TeslaMate's usual setup keeps it inside Docker:
+
+   - **Both in Docker on one machine:** add TeslaMate's network to this app's `docker-compose.yml`
+     (`docker network ls` shows its name, often `teslamate_default`). The database address is then `database`.
+
+     ```yaml
+     services:
+       teslacamviewer:
+         networks: [default, teslamate]
+     networks:
+       teslamate:
+         external: true
+         name: teslamate_default
+     ```
+
+   - **The desktop app, or another machine:** publish the port in TeslaMate's `docker-compose.yml`, under `database`:
+     `ports: ["5432:5432"]`. Everyone on your network can then try to log in, so use a good password, and never
+     forward that port to the internet.
+
+3. In **Admin → Settings → TeslaMate**, enter the address, user and password, and choose **Test connection**. If
+   TeslaMate has several cars, pick one. **Use TeslaMate** turns it on.
+
+If TeslaMate changes its tables in a later version, the test names what it couldn't find. The app has been tried with
+TeslaMate 4.5.
 
 ## Sentry at home
 

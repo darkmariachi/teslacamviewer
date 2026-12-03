@@ -15,6 +15,7 @@ const SECTIONS = [
   { id: 'archive', title: 'An archive folder' },
   { id: 'teslausb', title: 'teslausb' },
   { id: 'car-logger', title: "The car's state" },
+  { id: 'teslamate', title: 'TeslaMate' },
   { id: 'phone', title: 'Using it from a phone' },
   { id: 'privacy', title: 'Privacy' },
   { id: 'troubleshooting', title: 'Troubleshooting' },
@@ -193,7 +194,7 @@ export default function HelpPage() {
                 page's address, so a filtered map can be bookmarked.
               </li>
               <li>
-                With car-logger, drives are drawn as blue lines for the same time period. Click one to see its numbers beside the
+                With car-logger or TeslaMate, drives are drawn as blue lines for the same time period. Click one to see its numbers beside the
                 map; the Drives button hides them.
               </li>
               <li>
@@ -326,6 +327,29 @@ export default function HelpPage() {
             </p>
           </Section>
 
+          <Section id="teslamate" title="TeslaMate">
+            <p>
+              If you already run TeslaMate, the app can read your drives and the car's last state from its database, so you don't
+              need car-logger{desktop ? '' : ' or teslausb'}. It fills the Car page and the Drives tab, draws drives on the Map page, and shows
+              the drive each event happened during in the list view.
+            </p>
+            <ol>
+              <li>
+                Make a login in TeslaMate's database that can only read, and make the database reachable from{' '}
+                {desktop ? 'this computer' : 'this server'}. The exact steps are under TeslaMate in the project's README on GitHub.
+              </li>
+              <li>
+                In Admin → Settings → TeslaMate, enter the database's address, user and password, and choose Test connection. If
+                TeslaMate has several cars, pick the one whose clips are here, then choose Use TeslaMate.
+              </li>
+            </ol>
+            <p>
+              TeslaMate doesn't record doors, locks or Sentry, so the Car page leaves them out. Energy used is TeslaMate's own
+              estimate from the range the car lost. The app uses one source at a time: while TeslaMate is on, car-logger's readings
+              are still collected but not shown, and Stop using TeslaMate brings them back. The app never writes to TeslaMate's database.
+            </p>
+          </Section>
+
           <Section id="phone" title="Using it from a phone">
             {desktop ? (
               <p>
@@ -359,6 +383,7 @@ export default function HelpPage() {
               {desktop && <li>The app asks GitHub whether a newer version exists, and downloads it if so.</li>}
               <li>If you set a webhook, new Sentry events are announced to the address you entered.</li>
               <li>If you use teslausb, the app talks to it on your home network.</li>
+              <li>If you connect TeslaMate, the app reads from its database at the address you entered, and never writes to it.</li>
               <li>If you set up car-logger, the app stores the car's readings, including where it has driven, in its own database.</li>
             </ul>
           </Section>

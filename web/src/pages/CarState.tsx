@@ -6,13 +6,14 @@ import { formatRelative } from '../lib/format'
 import { Button, Card } from '../components/ui'
 
 /**
- * car-logger's place in Admin → Car: what it would add when it isn't set up, and once it is, a short
- * summary that leads to the Car page.
+ * The car's state in Admin → Car: what car-logger would add when nothing is set up, and once it (or TeslaMate)
+ * is, a short summary that leads to the Car page.
  */
 export default function CarState({ onSetUp }: { onSetUp: () => void }) {
   const car = useQuery(carQuery)
   if (!car.data) return null
   const c = car.data
+  const from = c.source === 'teslamate' ? 'TeslaMate' : 'car-logger'
   if (!c.configured) {
     return (
       <Card className="flex flex-wrap items-center gap-4 p-5">
@@ -38,7 +39,7 @@ export default function CarState({ onSetUp }: { onSetUp: () => void }) {
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{battery != null ? `Battery ${battery}%` : 'The car'}</p>
           <p className="text-sm text-dim">
-            {c.now ? `Last reading ${formatRelative(c.lastReading)} from car-logger.` : 'car-logger is set up; no readings yet.'}
+            {c.now ? `Last reading ${formatRelative(c.lastReading)} from ${from}.` : `${from} is set up; no readings yet.`}
             {c.error && <span className="text-warn"> {c.error}</span>}
           </p>
         </div>
