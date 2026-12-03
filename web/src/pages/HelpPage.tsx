@@ -343,6 +343,14 @@ export default function HelpPage() {
                 TeslaMate has several cars, pick the one whose clips are here, then choose Use TeslaMate.
               </li>
             </ol>
+            {!desktop && (
+              <p>
+                If TeslaMate runs in Docker on the same machine as this app, join this app's container to TeslaMate's Docker network
+                and enter the address database with port 5432. The machine's own address with a port TeslaMate publishes usually
+                doesn't work from inside a container on the same machine: the test just says the database took too long to answer,
+                even though other computers can connect. The README shows the change to docker-compose.yml.
+              </p>
+            )}
             <p>
               TeslaMate doesn't record doors, locks or Sentry, so the Car page leaves them out. Energy used is TeslaMate's own
               estimate from the range the car lost. The app uses one source at a time: while TeslaMate is on, car-logger's readings

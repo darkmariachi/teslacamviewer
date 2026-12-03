@@ -358,7 +358,8 @@ don't show car-logger's readings, but the app keeps collecting them, so you can 
 2. Make the database reachable, because TeslaMate's usual setup keeps it inside Docker:
 
    - **Both in Docker on one machine:** add TeslaMate's network to this app's `docker-compose.yml`
-     (`docker network ls` shows its name, often `teslamate_default`). The database address is then `database`.
+     (`docker network ls` shows its name, often `teslamate_default`). The database address is then `database`
+     (or the container's name, such as `teslamate-database-1`) and the port `5432`.
 
      ```yaml
      services:
@@ -368,6 +369,17 @@ don't show car-logger's readings, but the app keeps collecting them, so you can 
        teslamate:
          external: true
          name: teslamate_default
+     ```
+
+     Keep `default` in the list, or the app leaves its own network. `name:` makes Docker use TeslaMate's network
+     rather than create a new one. Run `docker compose up -d` to apply it; the app's settings are kept.
+
+     Don't use the machine's own address (such as `192.168.1.20`) with a port TeslaMate publishes: from inside a
+     container on the same machine that usually hangs, and the test says the database took too long to answer,
+     even though it works from other computers. To check the app can reach the database:
+
+     ```bash
+     docker exec teslacamviewer bash -c 'timeout 5 bash -c "</dev/tcp/database/5432" && echo OPEN || echo CLOSED'
      ```
 
    - **The desktop app, or another machine:** publish the port in TeslaMate's `docker-compose.yml`, under `database`:
