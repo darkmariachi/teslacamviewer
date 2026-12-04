@@ -256,8 +256,9 @@ website can open, so they can't be shown here.
   length or size. "Select" applies favorites, collections, merging, trimming or deletion to many events at once.
   The buttons next to Select switch between a grid of thumbnails and a list; with car-logger or TeslaMate the
   list also shows the drive each event happened during.
-- **Player.** Click any camera to make it the main view, or switch to the merged grid. Playback starts just
-  before the trigger, which is marked on the timeline.
+- **Player.** Click any camera to make it the main view, or switch to the merged grid. The panel button (or
+  `S`) hides the other cameras so the main one fills the player, or the whole screen in full screen. Playback
+  starts just before the trigger, which is marked on the timeline.
 - **Exporting.** The scissors pick a range on the timeline; export it from one camera or as a grid,
   with the date and time and the driving data drawn in if you tick them.
 - **Keeping only part of an event.** With a range picked, "Keep only this" cuts every camera's clips down to
@@ -282,6 +283,7 @@ website can open, so they can't be shown here.
 | `←` `→`           | 5 seconds back / forward       |
 | `Shift` + `←` `→` | 1 second back / forward        |
 | `1`–`6`           | Choose a camera                |
+| `S`               | Only the main camera, or all   |
 | `G`               | Merged view                    |
 | `T`               | Jump to the trigger            |
 | `H`               | Show or hide the driving data  |

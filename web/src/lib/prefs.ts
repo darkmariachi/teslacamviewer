@@ -12,6 +12,8 @@ export interface Prefs {
   dateFormat: DateFormat
   /** The home page and collections as a grid of thumbnails or a list with each event's drive. */
   eventView: 'grid' | 'list'
+  /** Show only the chosen camera, without the others beside it. */
+  singleCamera: boolean
 }
 
 export type DateFormat = 'ymd' | 'dmy' | 'mdy'
@@ -22,7 +24,7 @@ const KEY = 'teslacam.prefs'
 const defaultUnit = (): Prefs['speedUnit'] => (/-(US|GB|LR|MM)\b/i.test(navigator.language) ? 'mph' : 'kmh')
 
 function load(): Prefs {
-  const base: Prefs = { theme: 'system', speedUnit: defaultUnit(), hud: true, clock: true, dateFormat: 'ymd', eventView: 'grid' }
+  const base: Prefs = { theme: 'system', speedUnit: defaultUnit(), hud: true, clock: true, dateFormat: 'ymd', eventView: 'grid', singleCamera: false }
   try {
     return { ...base, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>) }
   } catch {

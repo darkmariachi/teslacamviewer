@@ -136,6 +136,11 @@ export default function HelpPage() {
                 collections and, when the car's state is set up, the drive the event happened during, with a sketch of the route
                 and a dot where it happened. The choice is kept on this device, and is also under Admin → Settings → Appearance.
               </li>
+              <li>
+                The panel button next to Cameras (or S) shows only the large camera, without the others beside it, so it
+                fills the player and, in full screen, the whole screen. The button with the camera's name, or 1 – 6, picks
+                another camera, and the panel button brings the rest back. The choice is kept on this device.
+              </li>
               <li>The 1× button changes the playback speed.</li>
               <li>The scissors select a range to export, from one camera or as a grid, or to keep while the rest goes to the trash.</li>
               <li>
@@ -172,6 +177,7 @@ export default function HelpPage() {
                   ['Space', 'Play / pause'],
                   ['← →', '5 seconds back / forward (with Shift: 1 second)'],
                   ['1 – 6', 'Choose a camera'],
+                  ['S', 'Show only the large camera, or all of them'],
                   ['G', 'Merged view'],
                   ['T', 'Jump to the trigger'],
                   ['H', 'Show or hide the driving data'],

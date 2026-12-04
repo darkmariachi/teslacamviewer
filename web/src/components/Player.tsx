@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { AlertTriangle, CalendarClock, Crosshair, Gauge, LayoutGrid, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Scissors, VideoOff } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Crosshair, Gauge, LayoutGrid, Maximize, Minimize, PanelRightClose, PanelRightOpen, Pause, Play, RotateCcw, RotateCw, Scissors, VideoOff } from 'lucide-react'
 import type { DriveData, EventDetail, Job } from '../api'
 import { momentAt } from '../lib/drive'
 import { setPref, usePrefs } from '../lib/prefs'
@@ -241,6 +241,10 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
       else if (e.key === 'g') changeMode(mode === 'grid' ? 'cams' : 'grid')
       else if (e.key === 'h' && drive) setPref('hud', !prefs.hud)
       else if (e.key === 'd') setPref('clock', !prefs.clock)
+      else if (e.key === 's' && cameras.length > 1) {
+        setPref('singleCamera', !prefs.singleCamera)
+        if (mode === 'grid') changeMode('cams')
+      }
       else if (e.key === 't' && detail.triggerOffsetSec != null) seek(Math.max(0, detail.triggerOffsetSec - 3))
       else if (/^[1-6]$/.test(e.key) && cameras[Number(e.key) - 1]) {
         setMain(cameras[Number(e.key) - 1])
@@ -250,11 +254,13 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toggle, seek, toggleFullscreen, mode, cameras, detail.triggerOffsetSec, drive, prefs.hud, prefs.clock])
+  }, [toggle, seek, toggleFullscreen, mode, cameras, detail.triggerOffsetSec, drive, prefs.hud, prefs.clock, prefs.singleCamera])
 
   const current = locate(position)
   const wallClock = new Date(parseLocal(segments[current.index].startTime).getTime() + current.local * 1000)
-  const others = cameras.filter((c) => c !== main)
+  // One camera on its own: the others stay mounted and playing out of sight, so bringing them back is instant and in step.
+  const solo = prefs.singleCamera && cameras.length > 1
+  const others = solo ? [] : cameras.filter((c) => c !== main)
   const wide = others.length > 3
   const gridLayout = preview ? parseLayout(preview.layout) : null
   const moment = drive && prefs.hud ? momentAt(drive, current.index, current.local) : null
@@ -275,10 +281,14 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
               'grid w-full gap-px bg-black',
               // Phones: main camera on top, the rest in a strip. Larger screens: the rest in a column beside it.
               others.length === 0 ? 'grid-cols-1' : others.length <= 3 ? 'grid-cols-3 sm:grid-cols-[3fr_1fr] sm:grid-rows-3' : 'grid-cols-5 sm:grid-cols-[3fr_1fr_1fr] sm:grid-rows-3',
-              fullscreen ? 'max-h-full' : others.length === 0 ? 'aspect-4/3 max-h-[78dvh]' : wide ? 'sm:aspect-20/9' : 'sm:aspect-video',
-              fullscreen && (wide ? 'aspect-20/9' : others.length ? 'aspect-video' : 'aspect-4/3'),
+              // On its own, the camera takes the whole screen in full screen (whatever shape its clips are), and the
+              // space all the cameras had on the page.
+              solo
+                ? fullscreen ? 'h-full' : 'aspect-4/3 max-h-[78dvh] sm:aspect-video'
+                : fullscreen ? 'max-h-full' : others.length === 0 ? 'aspect-4/3 max-h-[78dvh]' : wide ? 'sm:aspect-20/9' : 'sm:aspect-video',
+              fullscreen && !solo && (wide ? 'aspect-20/9' : others.length ? 'aspect-video' : 'aspect-4/3'),
             )}
-            style={fullscreen ? { maxWidth: `calc((100dvh - 7rem) * ${wide ? 20 / 9 : others.length ? 16 / 9 : 4 / 3})` } : undefined}
+            style={fullscreen && !solo ? { maxWidth: `calc((100dvh - 7rem) * ${wide ? 20 / 9 : others.length ? 16 / 9 : 4 / 3})` } : undefined}
           >
             {cameras.map((camera) => {
               const file = fileFor(camera)
@@ -292,7 +302,9 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
                   aria-label={isMain ? undefined : `Show ${cameraLabel(camera)} camera`}
                   className={cx(
                     'group/tile relative overflow-hidden bg-[#050505]',
-                    isMain
+                    solo
+                      ? isMain ? 'order-first' : 'hidden'
+                      : isMain
                       ? cx('order-first aspect-4/3 sm:aspect-auto sm:row-span-3', others.length <= 3 ? 'col-span-3 sm:col-span-1' : 'col-span-5 sm:col-span-1')
                       : 'aspect-4/3 cursor-pointer sm:aspect-auto',
                   )}
@@ -486,6 +498,31 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
                 ))
               }
             </Menu>
+            {mode === 'cams' && cameras.length > 1 && (
+              <>
+                {solo && (
+                  <Menu
+                    up
+                    trigger={(_, toggleMenu) => (
+                      <button onClick={toggleMenu} className="h-9 rounded-lg px-2.5 text-[13px] font-semibold text-dim transition-colors hover:bg-hover hover:text-fg" aria-label="Choose the camera">
+                        {cameraShort(main)}
+                      </button>
+                    )}
+                  >
+                    {(close) =>
+                      cameras.map((c, i) => (
+                        <MenuItem key={c} onClick={() => { setMain(c); close() }} icon={c === main ? '●' : null}>
+                          {cameraLabel(c)} <span className="text-faint">{i + 1}</span>
+                        </MenuItem>
+                      ))
+                    }
+                  </Menu>
+                )}
+                <ControlButton label={solo ? 'Show all the cameras (S)' : 'Show only this camera (S)'} active={solo} onClick={() => setPref('singleCamera', !solo)}>
+                  {solo ? <PanelRightOpen className="size-[18px]" /> : <PanelRightClose className="size-[18px]" />}
+                </ControlButton>
+              </>
+            )}
             <div className="max-sm:order-last max-sm:basis-full">
               <Segmented value={mode} onChange={changeMode} options={[{ value: 'cams', label: 'Cameras' }, { value: 'grid', label: 'Merged' }]} />
             </div>
