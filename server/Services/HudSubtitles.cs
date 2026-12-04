@@ -48,6 +48,11 @@ public static class HudSubtitles
     private const double BlinkHalf = 0.35;
     /// <summary>Slowing at this many g fills the left half of the pedal bar, as it reaches the edge of the g-force ring.</summary>
     private const double FullSlowing = 0.5;
+    /// <summary>
+    /// Slowing harder than this means the brakes are working even with no foot on the pedal (Cruise Control, Autopilot or
+    /// emergency braking): lifting off alone stays well below it. The same figure is in the player's DriveHud.
+    /// </summary>
+    private const double Braking = 0.3;
 
     /// <summary>
     /// Builds the subtitle file for one part of an export: <paramref name="from"/> seconds into the segment, for
@@ -125,8 +130,9 @@ public static class HudSubtitles
         });
         Track(2, i =>
         {
-            var w = Math.Round(U(barHalf) * Slowing(seg.Accel[i], seg.Gear[i]) / FullSlowing, 1);
-            return w < 0.5 ? "" : Shape(seg.Brake[i] == 1 ? Red : Dim, Rect(X(barMid) - w, barTop, w, barH));
+            var slowing = Slowing(seg.Accel[i], seg.Gear[i]);
+            var w = Math.Round(U(barHalf) * slowing / FullSlowing, 1);
+            return w < 0.5 ? "" : Shape(seg.Brake[i] == 1 || slowing >= Braking ? Red : Dim, Rect(X(barMid) - w, barTop, w, barH));
         });
 
         // Steering wheel, turned like the car's (positive is right, which is clockwise; ASS turns the other way).
@@ -224,26 +230,25 @@ public static class HudSubtitles
 
     /// <summary>
     /// The date and time in the top right corner, for one part of an export that starts at <paramref name="at"/> (the
-    /// car's own local time). It needs no driving data, so parked footage can have it too.
+    /// car's own local time), with the date in the order <paramref name="dateFormat"/> gives: ymd, dmy or mdy. It needs
+    /// no driving data, so parked footage can have it too. It is outlined rather than on a panel, so it covers as little
+    /// of the footage as it can.
     /// </summary>
-    public static string BuildClock(DateTime at, double duration, int width, int height)
+    public static string BuildClock(DateTime at, double duration, int width, int height, string? dateFormat = null)
     {
         var s = Math.Clamp(width / 1600.0, 0.45, 2.2);
         double U(double v) => Math.Round(v * s, 1);
-        double boxW = U(236), boxH = U(36);
-        double left = Math.Round(width - boxW - U(20), 1), top = U(20);
-        var lines = new List<(double Start, double End, int Layer, string Text)>
-        {
-            (0, duration, 0, $"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H000000&\\1a&H70&\\p1}}{RoundRect(left, top, boxW, boxH, U(8))}{{\\p0}}"),
-        };
+        double right = Math.Round(width - U(20), 1), middle = U(38);
+        var pattern = dateFormat switch { "dmy" => "dd-MM-yyyy", "mdy" => "MM/dd/yyyy", _ => "yyyy-MM-dd" } + "  HH:mm:ss";
+        var lines = new List<(double Start, double End, int Layer, string Text)>();
         // One line per second, changing when the clock does rather than a whole second after the start.
         var second = new DateTime(at.Ticks - at.Ticks % TimeSpan.TicksPerSecond);
         for (; (second - at).TotalSeconds < duration; second = second.AddSeconds(1))
         {
             var start = Math.Max(0, (second - at).TotalSeconds);
             var end = Math.Min(duration, (second - at).TotalSeconds + 1);
-            lines.Add((start, end, 1, Text(Math.Round(left + boxW / 2, 1), Math.Round(top + boxH / 2, 1), U(21), true, White,
-                second.ToString("yyyy-MM-dd  HH:mm:ss", CultureInfo.InvariantCulture))));
+            lines.Add((start, end, 1, $"{{\\an6\\pos({F(right)},{F(middle)})\\fs{F(U(21))}\\b1\\bord{F(U(1.6))}\\shad0\\3c&H000000&\\3a&H40&\\1c{White}\\fnDejaVu Sans}}" +
+                second.ToString(pattern, CultureInfo.InvariantCulture)));
         }
         return Document(lines, width, height);
     }

@@ -759,6 +759,17 @@ function Appearance() {
       <Row label="Show the date and time over the video" hint="In the top right corner, from the times in the car's clips. Press D in the player to switch it.">
         <Toggle checked={prefs.clock} onChange={(on) => setPref('clock', on)} label="Show the date and time over the video" />
       </Row>
+      <Field label="Date over the video" hint="For the date in the player and in exported clips.">
+        <Segmented
+          value={prefs.dateFormat}
+          onChange={(format) => setPref('dateFormat', format)}
+          options={[
+            { value: 'ymd', label: 'YYYY-MM-DD' },
+            { value: 'dmy', label: 'DD-MM-YYYY' },
+            { value: 'mdy', label: 'MM/DD/YYYY' },
+          ]}
+        />
+      </Field>
     </Section>
   )
 }

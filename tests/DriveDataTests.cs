@@ -216,6 +216,25 @@ public sealed class DriveDataTests : IDisposable
     }
 
     [Fact]
+    public void Hud_bar_turns_red_when_the_car_brakes_hard_without_the_pedal()
+    {
+        // Cruise Control braking hard: no pedal, 0.4 g. Then lifting off gently: 0.1 g, which stays grey.
+        var seg = Segment(20, 0.1, _ => 0);
+        for (var i = 0; i < 20; i++)
+        {
+            seg.Pedal[i] = 0;
+            seg.Accel[i] = i < 10 ? -0.4 * 9.80665 : -0.1 * 9.80665;
+        }
+
+        var ass = HudSubtitles.Build(seg, 0, 2, 1280, 960, mph: true)!;
+
+        var red = ass.Split('\n').Where(l => l.Contains("&H433DFF&")).ToList();
+        Assert.Single(red);
+        Assert.DoesNotContain("BRAKE", red[0]);
+        Assert.Contains("0:00:00.00,0:00:01.00,", red[0]);
+    }
+
+    [Fact]
     public void Clock_changes_on_the_second_and_crosses_midnight()
     {
         var ass = HudSubtitles.BuildClock(new DateTime(2026, 11, 2, 23, 59, 58, 500), 3, 1280, 960);
@@ -227,6 +246,20 @@ public sealed class DriveDataTests : IDisposable
         Assert.Contains("0:00:01.50,0:00:02.50,", times[2]);
         Assert.EndsWith("}2026-11-03  00:00:00", times[2]);
         Assert.Contains("0:00:02.50,0:00:03.00,", times[3]);
+    }
+
+    [Theory]
+    [InlineData(null, "}2026-11-02  09:05:07")]
+    [InlineData("ymd", "}2026-11-02  09:05:07")]
+    [InlineData("dmy", "}02-11-2026  09:05:07")]
+    [InlineData("mdy", "}11/02/2026  09:05:07")]
+    public void Clock_uses_the_chosen_date_order(string? format, string expected)
+    {
+        var ass = HudSubtitles.BuildClock(new DateTime(2026, 11, 2, 9, 5, 7), 1, 1280, 960, format);
+
+        Assert.Contains(expected, ass);
+        // Outlined text only, no panel behind it.
+        Assert.DoesNotContain("\\p1", ass);
     }
 
     [Fact]

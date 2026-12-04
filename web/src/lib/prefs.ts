@@ -8,9 +8,13 @@ export interface Prefs {
   hud: boolean
   /** Show the date and time over the video. */
   clock: boolean
+  /** The order of the date shown over the video and drawn into exports. */
+  dateFormat: DateFormat
   /** The home page and collections as a grid of thumbnails or a list with each event's drive. */
   eventView: 'grid' | 'list'
 }
+
+export type DateFormat = 'ymd' | 'dmy' | 'mdy'
 
 const KEY = 'teslacam.prefs'
 
@@ -18,7 +22,7 @@ const KEY = 'teslacam.prefs'
 const defaultUnit = (): Prefs['speedUnit'] => (/-(US|GB|LR|MM)\b/i.test(navigator.language) ? 'mph' : 'kmh')
 
 function load(): Prefs {
-  const base: Prefs = { theme: 'system', speedUnit: defaultUnit(), hud: true, clock: true, eventView: 'grid' }
+  const base: Prefs = { theme: 'system', speedUnit: defaultUnit(), hud: true, clock: true, dateFormat: 'ymd', eventView: 'grid' }
   try {
     return { ...base, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>) }
   } catch {
