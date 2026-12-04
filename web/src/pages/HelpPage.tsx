@@ -144,6 +144,13 @@ export default function HelpPage() {
               <li>The 1× button changes the playback speed.</li>
               <li>The scissors select a range to export, from one camera or as a grid, or to keep while the rest goes to the trash.</li>
               <li>
+                <strong>Time-lapse.</strong> Tick Time-lapse next to the Export button to speed the clip up to a length you
+                choose, in minutes. You can keep some seconds at normal speed at the start and the end, for example to slow
+                down for the view when you arrive; those seconds don't count toward the length. The line under the boxes says
+                how much faster it plays and how long the video will be. "Select the whole event" picks the full drive. The
+                size menu exports at full size, 1080p or 720p.
+              </li>
+              <li>
                 <strong>Driving data.</strong> Recent Tesla software writes the car's speed, gear, accelerator and brake, steering,
                 turn signals, Autopilot, heading and position into every frame it records while the car is on. When an event has
                 it, the video shows it along the bottom and the gauge button (or H) hides it. The bar in the middle fills to

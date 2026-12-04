@@ -15,6 +15,7 @@ import { MiniMap } from '../components/MiniMap'
 import { RouteMap } from '../components/RouteMap'
 import { momentAt, routeOf } from '../lib/drive'
 import { usePrefs } from '../lib/prefs'
+import { planTimelapse } from '../lib/timelapse'
 import { CollectionPicker } from '../components/CollectionPicker'
 
 const isActive = (job?: Job) => job?.status === 'queued' || job?.status === 'running'
@@ -43,6 +44,12 @@ export default function EventPage() {
   // Exports carry what the player shows over the video, unless changed here.
   const [exportHud, setExportHud] = useState(prefs.hud)
   const [exportClock, setExportClock] = useState(prefs.clock)
+  const [exportHeight, setExportHeight] = useState<'full' | '1080' | '720'>('full')
+  const [timelapse, setTimelapse] = useState(false)
+  // The sped-up part's length in minutes, and the seconds kept at normal speed at each end.
+  const [lapseMinutes, setLapseMinutes] = useState(1)
+  const [lapseHead, setLapseHead] = useState(0)
+  const [lapseTail, setLapseTail] = useState(0)
   const [dialog, setDialog] = useState<'collect' | 'trim' | 'trash' | 'keep' | { segment: number } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -197,11 +204,17 @@ export default function EventPage() {
           {range && (
             <Card className="rise flex flex-wrap items-center gap-3 border-blue/50 p-4">
               <Scissors className="size-5 shrink-0 text-blue" />
-              <div className="tabular min-w-0 flex-1 text-sm">
+              <div className="tabular min-w-56 flex-1 text-sm">
                 <p className="font-medium">
                   Clip {formatClock(range[0])} – {formatClock(range[1])} <span className="font-normal text-dim">({formatDuration(range[1] - range[0])})</span>
                 </p>
-                <p className="text-dim">Drag the blue handles on the timeline to adjust.</p>
+                <p className="text-dim">
+                  Drag the blue handles on the timeline to adjust, or{' '}
+                  <button className="text-fg underline-offset-2 hover:underline" onClick={() => setRange([0, detail.segments.reduce((sum, s) => sum + s.durationSec, 0)])}>
+                    select the whole event
+                  </button>
+                  .
+                </p>
               </div>
               <select value={exportCamera} onChange={(e) => setExportCamera(e.target.value)} className={inputClass + ' !w-auto'} aria-label="Camera to export">
                 <option value="grid">All cameras (grid)</option>
@@ -221,12 +234,32 @@ export default function EventPage() {
                   Driving data
                 </label>
               )}
+              <select value={exportHeight} onChange={(e) => setExportHeight(e.target.value as typeof exportHeight)} className={inputClass + ' !w-auto'} aria-label="Size of the exported video">
+                <option value="full">Full size</option>
+                <option value="1080">1080p</option>
+                <option value="720">720p</option>
+              </select>
+              <label className="flex items-center gap-2 text-[13px] text-dim" title="Speed the clip up to a length you choose">
+                <input type="checkbox" checked={timelapse} onChange={(e) => setTimelapse(e.target.checked)} className="size-4 accent-blue" />
+                Time-lapse
+              </label>
               <Button
                 variant="primary"
                 icon={<Download className="size-4" />}
                 onClick={() =>
                   run(async () => {
-                    await api.exportClip(id, exportCamera, range[0], range[1], exportClock ? { dateFormat: prefs.dateFormat } : null, exportHud && summary.hasDriveData ? { speedUnit: prefs.speedUnit } : undefined)
+                    await api.exportClip(
+                      id,
+                      exportCamera,
+                      range[0],
+                      range[1],
+                      exportClock ? { dateFormat: prefs.dateFormat } : null,
+                      exportHud && summary.hasDriveData ? { speedUnit: prefs.speedUnit } : undefined,
+                      {
+                        timelapse: timelapse ? { targetSec: lapseMinutes * 60, headSec: lapseHead, tailSec: lapseTail } : undefined,
+                        height: exportHeight === 'full' ? undefined : (Number(exportHeight) as 720 | 1080),
+                      },
+                    )
                     setRange(null)
                   })
                 }
@@ -236,6 +269,17 @@ export default function EventPage() {
               <Button icon={<Scissors className="size-4" />} onClick={() => setDialog('keep')}>
                 Keep only this
               </Button>
+              {timelapse && (
+                <TimelapseFields
+                  rangeSec={range[1] - range[0]}
+                  minutes={lapseMinutes}
+                  head={lapseHead}
+                  tail={lapseTail}
+                  onMinutes={setLapseMinutes}
+                  onHead={setLapseHead}
+                  onTail={setLapseTail}
+                />
+              )}
             </Card>
           )}
 
@@ -441,7 +485,7 @@ export default function EventPage() {
             ) : (
               <div className="space-y-3">
                 <p className="text-sm text-dim">Combine every camera into a single video for phones and sharing.</p>
-                {previewJob?.status === 'failed' && <p className="text-sm text-accent-hover">The last attempt failed: {previewJob.error?.slice(0, 160)}</p>}
+                {previewJob?.status === 'failed' && <p className="text-sm [overflow-wrap:anywhere] text-accent-hover">The last attempt failed: {previewJob.error?.slice(0, 160)}</p>}
                 <Button size="sm" icon={<LayoutGrid className="size-4" />} onClick={() => run(() => api.process(id, 'preview'))}>
                   Create merged video
                 </Button>
@@ -581,13 +625,57 @@ function Fact({ label, value }: { label: string; value: string }) {
   )
 }
 
+/** How long the sped-up part lasts and how much real time to keep at each end, with what that makes of the clip. */
+function TimelapseFields(props: {
+  rangeSec: number
+  minutes: number
+  head: number
+  tail: number
+  onMinutes: (v: number) => void
+  onHead: (v: number) => void
+  onTail: (v: number) => void
+}) {
+  const plan = planTimelapse(props.rangeSec, { targetSec: props.minutes * 60, headSec: props.head, tailSec: props.tail })
+  const number = (value: number, onChange: (v: number) => void, label: string, step: number) => (
+    <input
+      type="number"
+      min={0}
+      step={step}
+      value={value}
+      onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
+      aria-label={label}
+      className={inputClass + ' !w-20'}
+    />
+  )
+  return (
+    <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-[13px] text-dim">
+      <label className="flex items-center gap-2">
+        Sped up to {number(props.minutes, props.onMinutes, 'Length of the sped-up part in minutes', 0.5)} min
+      </label>
+      <label className="flex items-center gap-2">
+        Real time at the start {number(props.head, props.onHead, 'Seconds at normal speed at the start', 5)} s
+      </label>
+      <label className="flex items-center gap-2">
+        and at the end {number(props.tail, props.onTail, 'Seconds at normal speed at the end', 5)} s
+      </label>
+      <p className="tabular basis-full text-fg">
+        {plan.speed > 1
+          ? `${formatDuration(plan.middle)} plays ${plan.speed >= 10 ? Math.round(plan.speed) : plan.speed.toFixed(1)}× faster. The video runs ${formatClock(plan.lengthSec)}.`
+          : 'That is close to real time, so the clip is exported at normal speed. Pick a shorter length or a longer clip.'}
+      </p>
+    </div>
+  )
+}
+
 function ExportRow({ job }: { job: Job }) {
-  const args = job.args ? (JSON.parse(job.args) as { camera: string; start: number; end: number; hud?: boolean; clock?: boolean }) : null
+  const args = job.args
+    ? (JSON.parse(job.args) as { camera: string; start: number; end: number; hud?: boolean; clock?: boolean; timelapse?: { targetSec: number } | null; height?: number | null })
+    : null
   return (
     <li className="flex items-center gap-3 py-2.5 text-sm">
       <div className="tabular min-w-0 flex-1">
         <p className="font-medium">
-          {args ? `${cameraLabel(args.camera)} · ${formatClock(args.start)} – ${formatClock(args.end)}${args.clock ? ' · date and time' : ''}${args.hud ? ' · driving data' : ''}` : `Export ${job.id}`}
+          {args ? `${cameraLabel(args.camera)} · ${formatClock(args.start)} – ${formatClock(args.end)}${args.clock ? ' · date and time' : ''}${args.hud ? ' · driving data' : ''}${args.timelapse ? ` · time-lapse of ${formatClock(args.timelapse.targetSec)}` : ''}${args.height ? ` · ${args.height}p` : ''}` : `Export ${job.id}`}
         </p>
         {job.status === 'running' && (
           <div className="mt-1.5 max-w-52">

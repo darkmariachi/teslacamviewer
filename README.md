@@ -260,7 +260,9 @@ website can open, so they can't be shown here.
   `S`) hides the other cameras so the main one fills the player, or the whole screen in full screen. Playback
   starts just before the trigger, which is marked on the timeline.
 - **Exporting.** The scissors pick a range on the timeline; export it from one camera or as a grid,
-  with the date and time and the driving data drawn in if you tick them.
+  with the date and time and the driving data drawn in if you tick them, at full size, 1080p or 720p.
+  **Time-lapse** speeds the range up to the length you choose, and can keep a few seconds at normal speed at
+  the start and end (say, the view when you arrive).
 - **Keeping only part of an event.** With a range picked, "Keep only this" cuts every camera's clips down to
   it to save space. The footage outside moves to the trash folder; the cut is made without re-encoding, so it
   lands on a keyframe and may keep a second or two more than asked.

@@ -1,5 +1,7 @@
 // Typed client for the TeslaCam API. Authentication is a same-site cookie, so plain fetch is enough.
 
+import type { TimelapseOptions } from './lib/timelapse'
+
 export type EventType = 'sentry' | 'saved' | 'recent'
 export type JobKind = 'probe' | 'thumbnail' | 'preview' | 'transcode' | 'export' | 'archive'
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
@@ -616,8 +618,26 @@ export const api = {
   keepRange: (id: number, start: number, end: number) =>
     request<{ bytes: number }>('POST', `/api/events/${id}/keep`, { start, end }),
   process: (id: number, kind: JobKind) => request<Job>('POST', `/api/events/${id}/process`, { kind }),
-  exportClip: (id: number, camera: string, start: number, end: number, clock: { dateFormat: 'ymd' | 'dmy' | 'mdy' } | null, hud?: { speedUnit: 'mph' | 'kmh' }) =>
-    request<Job>('POST', `/api/events/${id}/export`, { camera, start, end, clock: !!clock, dateFormat: clock?.dateFormat, hud: !!hud, speedUnit: hud?.speedUnit }),
+  exportClip: (
+    id: number,
+    camera: string,
+    start: number,
+    end: number,
+    clock: { dateFormat: 'ymd' | 'dmy' | 'mdy' } | null,
+    hud?: { speedUnit: 'mph' | 'kmh' },
+    options?: { timelapse?: TimelapseOptions; height?: 720 | 1080 },
+  ) =>
+    request<Job>('POST', `/api/events/${id}/export`, {
+      camera,
+      start,
+      end,
+      clock: !!clock,
+      dateFormat: clock?.dateFormat,
+      hud: !!hud,
+      speedUnit: hud?.speedUnit,
+      timelapse: options?.timelapse,
+      height: options?.height,
+    }),
   archiveEvent: (id: number) => request<Job>('POST', `/api/events/${id}/archive`),
   bulk: (ids: number[], action: 'favorite' | 'unfavorite' | 'collect' | 'preview' | 'trim' | 'trash' | 'archive', collectionId?: number) =>
     request<void>('POST', '/api/events/bulk', { ids, action, collectionId }),

@@ -9,7 +9,8 @@ namespace TeslaCam.Services;
 /// What to export. Hud draws the car's driving data over the video, in mph or km/h; Clock the date and time, in the
 /// order DateFormat gives (ymd, dmy or mdy).
 /// </summary>
-public record ExportArgs(string Camera, double Start, double End, bool Hud = false, string? SpeedUnit = null, bool Clock = false, string? DateFormat = null);
+public record ExportArgs(string Camera, double Start, double End, bool Hud = false, string? SpeedUnit = null, bool Clock = false, string? DateFormat = null,
+    TimelapseOptions? Timelapse = null, int? Height = null);
 
 /// <summary>The driving data to draw over an export.</summary>
 internal record HudOptions(List<DriveDataSegment> Data, bool Mph);
@@ -19,6 +20,8 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+    // Speeds and the frame rates derived from them need more places than times do.
+    private static string Exact(double v) => v.ToString("0.######", CultureInfo.InvariantCulture);
 
     public Task RunAsync(Job job, Action<double> progress, CancellationToken ct) => job.Kind switch
     {
@@ -199,14 +202,18 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
         var end = Math.Clamp(args.End, start, ev.DurationSec);
         if (end - start < 0.5) throw new InvalidOperationException("The selected range is too short");
 
+        // Each stretch (sped up or real time) is cut along the segment boundaries, as every part is encoded on its own.
         var ranges = new List<PartRange>();
-        double acc = 0;
-        foreach (var seg in ev.Segments)
+        foreach (var piece in Services.Timelapse.Plan(start, end, args.Timelapse))
         {
-            var from = Math.Max(start, acc);
-            var to = Math.Min(end, acc + seg.DurationSec);
-            if (to - from > 0.05) ranges.Add(new PartRange(seg, from - acc, to - from));
-            acc += seg.DurationSec;
+            double acc = 0;
+            foreach (var seg in ev.Segments)
+            {
+                var from = Math.Max(piece.From, acc);
+                var to = Math.Min(piece.To, acc + seg.DurationSec);
+                if (to - from > 0.05) ranges.Add(new PartRange(seg, from - acc, to - from, piece.Speed));
+                acc += seg.DurationSec;
+            }
         }
 
         var s = settings.Current;
@@ -218,15 +225,33 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
         if (args.Camera == "grid")
         {
             var (cells, columns) = Cameras.GridLayout(Cameras.Parse(ev.Cameras));
-            await BuildAsync(ev, cells, columns, ranges, output, 720, 30, 23, progress, ct, hud, args.Clock ? args.DateFormat ?? "ymd" : null);
+            // A chosen height is for the whole grid, so each row gets its share of it.
+            var rows = (int)Math.Ceiling(cells.Length / (double)columns);
+            var cellHeight = args.Height is { } h ? h / rows / 2 * 2 : 720;
+            await BuildAsync(ev, cells, columns, ranges, output, cellHeight, 30, 23, progress, ct, hud, args.Clock ? args.DateFormat ?? "ymd" : null);
         }
         else
         {
-            await BuildAsync(ev, [args.Camera], 1, ranges, output, null, 30, 21, progress, ct, hud, args.Clock ? args.DateFormat ?? "ymd" : null);
+            await BuildAsync(ev, [args.Camera], 1, ranges, output, args.Height, 30, 21, progress, ct, hud, args.Clock ? args.DateFormat ?? "ymd" : null);
         }
     }
 
-    private record PartRange(Segment Segment, double Start, double Duration);
+    /// <summary>A stretch of one segment to encode; <paramref name="Speed"/> above 1 makes it a time-lapse.</summary>
+    private record PartRange(Segment Segment, double Start, double Duration, double Speed = 1)
+    {
+        /// <summary>How long the part runs once encoded.</summary>
+        public double Output => Duration / Speed;
+    }
+
+    /// <summary>
+    /// For a sped-up part, the rate to keep source frames at (so only the frames that will be shown are scaled and drawn
+    /// on, with the overlays still timed against the footage) and the filters that then play them back to back. The
+    /// kept frames are numbered rather than having their times divided: in the slow rate's time base a division
+    /// rounds several frames onto the same time and the later ones are dropped.
+    /// </summary>
+    private static (string Rate, string Speedup) SpeedFilters(PartRange range, int fps) => range.Speed > 1
+        ? (Exact(fps / range.Speed), $"settb=1/{fps},setpts=N,fps={fps},")
+        : (fps.ToString(), "");
 
     /// <summary>
     /// Encodes each range as its own part (a grid of the given cells, or a single camera) and joins the parts.
@@ -255,7 +280,8 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
                     ? SingleArgs(ev, cells[0], range, encoder, cellHeight, fps, quality, part, overlay)
                     : GridArgs(ev, cells, columns, range, encoder, cellHeight ?? 480, fps, quality, part, overlay);
                 if (args == null) continue;
-                await ffmpeg.RunAsync(args, sec => progress(Math.Min(0.99, (before + Math.Min(range.Duration, sec)) / total)), ct);
+                // ffmpeg reports time in the output, which a time-lapse compresses.
+                await ffmpeg.RunAsync(args, sec => progress(Math.Min(0.99, (before + Math.Min(range.Duration, sec * range.Speed)) / total)), ct);
                 finished += range.Duration;
                 parts.Add(part);
             }
@@ -280,7 +306,7 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
         if (cells.Length > 1)
         {
             var h = cellHeight ?? 480;
-            return (h * 4 / 3 * columns, h * (int)Math.Ceiling(cells.Length / (double)columns));
+            return (h * 4 / 3 / 2 * 2 * columns, h * (int)Math.Ceiling(cells.Length / (double)columns));
         }
         var file = range.Segment.Files.FirstOrDefault(f => f.Camera == cells[0]);
         int w = file?.Width ?? 1280, srcH = file?.Height ?? 960;
@@ -315,18 +341,20 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
         var file = range.Segment.Files.FirstOrDefault(f => f.Camera == camera);
         if (file == null) return null;
         var scale = height is { } h ? $"scale=-2:{h}," : "";
+        var (rate, speedup) = SpeedFilters(range, fps);
         return
         [
             .. Ffmpeg.GlobalArgs(encoder),
             "-ss", F(range.Start), "-t", F(range.Duration), "-i", paths.ClipPath(ev, file),
-            "-vf", $"fps={fps},{scale}setsar=1,{(overlay != null ? overlay + "," : "")}{Ffmpeg.FilterTail(encoder)}",
+            "-vf", $"fps={rate},{scale}setsar=1,{(overlay != null ? overlay + "," : "")}{speedup}{Ffmpeg.FilterTail(encoder)}",
             .. ffmpeg.EncodeArgs(encoder, quality, fps), "-an", output,
         ];
     }
 
     private List<string> GridArgs(Event ev, string[] cells, int columns, PartRange range, string encoder, int cellHeight, int fps, int quality, string output, string? overlay = null)
     {
-        var cellWidth = cellHeight * 4 / 3;
+        var cellWidth = cellHeight * 4 / 3 / 2 * 2;
+        var (rate, speedup) = SpeedFilters(range, fps);
         var args = new List<string>(Ffmpeg.GlobalArgs(encoder));
         var filter = new List<string>();
         var layout = new List<string>();
@@ -342,13 +370,13 @@ public class MediaProcessor(IDbContextFactory<AppDb> dbf, AppPaths paths, Ffmpeg
                 // A black cell keeps the grid shape when a camera has no file for this segment.
                 args.AddRange(["-f", "lavfi", "-i", $"color=c=black:s={cellWidth}x{cellHeight}:r={fps}:d={F(range.Duration)}"]);
             }
-            filter.Add($"[{i}:v]fps={fps},scale={cellWidth}:{cellHeight}:force_original_aspect_ratio=decrease," +
+            filter.Add($"[{i}:v]fps={rate},scale={cellWidth}:{cellHeight}:force_original_aspect_ratio=decrease," +
                        $"pad={cellWidth}:{cellHeight}:(ow-iw)/2:(oh-ih)/2,setsar=1[c{i}]");
             layout.Add($"{i % columns * cellWidth}_{i / columns * cellHeight}");
         }
         var inputs = string.Concat(Enumerable.Range(0, cells.Length).Select(i => $"[c{i}]"));
-        filter.Add($"{inputs}xstack=inputs={cells.Length}:layout={string.Join('|', layout)}:fill=black,{(overlay != null ? overlay + "," : "")}{Ffmpeg.FilterTail(encoder)}[out]");
-        args.AddRange(["-filter_complex", string.Join(';', filter), "-map", "[out]", "-t", F(range.Duration)]);
+        filter.Add($"{inputs}xstack=inputs={cells.Length}:layout={string.Join('|', layout)}:fill=black,{(overlay != null ? overlay + "," : "")}{speedup}{Ffmpeg.FilterTail(encoder)}[out]");
+        args.AddRange(["-filter_complex", string.Join(';', filter), "-map", "[out]", "-t", F(range.Output)]);
         args.AddRange(ffmpeg.EncodeArgs(encoder, quality, fps));
         args.AddRange(["-an", output]);
         return args;
