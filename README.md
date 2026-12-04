@@ -48,7 +48,7 @@ Your clips stay on your own computer. There is no account, no cloud and no telem
 - The car's own driving data over the video (speed, gear, pedals, steering, turn signals, Autopilot, heading and
   g-force) for clips recorded on recent Tesla software, with the route on a map that follows playback, and
   optionally drawn into exported clips
-- The date and time over the video, and in exported clips if you want it
+- The date and time over the video, and in exported clips if you want it, with the date in the order you choose
 - Import from the car's USB drive, skipping what you already have, and optionally clear the drive afterwards
 - Hover a card to play the car's own few seconds around the trigger, on cars new enough to save them
 - Merged grid videos that play well on a phone and are easy to share, plus clip export from any range

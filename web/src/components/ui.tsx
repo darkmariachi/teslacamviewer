@@ -6,7 +6,8 @@ import { cx } from '../lib/format'
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const BUTTON: Record<ButtonVariant, string> = {
-  primary: 'bg-fg text-ink hover:bg-white disabled:bg-line-strong disabled:text-faint',
+  // fg is near white in the dark theme and near black in the light one, so hover only softens it.
+  primary: 'bg-fg text-ink hover:bg-fg/85 disabled:bg-line-strong disabled:text-faint',
   secondary: 'bg-raised text-fg border border-line hover:bg-hover hover:border-line-strong disabled:text-faint',
   ghost: 'text-dim hover:text-fg hover:bg-hover disabled:text-faint',
   danger: 'bg-accent text-white hover:bg-accent-hover disabled:opacity-50',
@@ -200,7 +201,18 @@ export function ConfirmDialog({ title, message, confirmLabel, danger, onConfirm,
 }
 
 /** A small menu anchored to its trigger; closes on outside click or Escape. */
-export function Menu({ trigger, children, align = 'right' }: { trigger: (open: boolean, toggle: () => void) => ReactNode; children: (close: () => void) => ReactNode; align?: 'left' | 'right' }) {
+export function Menu({
+  trigger,
+  children,
+  align = 'right',
+  up,
+}: {
+  trigger: (open: boolean, toggle: () => void) => ReactNode
+  children: (close: () => void) => ReactNode
+  align?: 'left' | 'right'
+  /** Open above the trigger, for menus near the bottom of something that clips. */
+  up?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -222,7 +234,8 @@ export function Menu({ trigger, children, align = 'right' }: { trigger: (open: b
       {open && (
         <div
           className={cx(
-            'rise absolute z-40 mt-2 min-w-52 overflow-hidden rounded-xl border border-line bg-raised py-1 shadow-2xl',
+            'rise absolute z-40 min-w-52 overflow-hidden rounded-xl border border-line bg-raised py-1 shadow-2xl',
+            up ? 'bottom-full mb-2' : 'mt-2',
             align === 'right' ? 'right-0' : 'left-0',
           )}
         >

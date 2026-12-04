@@ -3,9 +3,10 @@ import type { DriveMoment } from '../lib/drive'
 import { AUTOPILOT, GEARS, compass, toG, toSpeed } from '../lib/drive'
 import { cx } from '../lib/format'
 
-// The full HUD with its widest readings, and the least it can shrink to before its labels stop being readable.
-const FULL_WIDTH = 580
-const MIN_SCALE = 0.7
+// The full HUD with its widest readings (including the one-line "Cruise control" label), and the least it can shrink
+// to before its labels stop being readable.
+const FULL_WIDTH = 660
+const MIN_SCALE = 0.62
 
 /** The HUD centred along the bottom of whatever video it sits on: shrunk to fit a narrow one, and cut down on a phone. */
 export function HudOverlay({ moment, unit }: { moment: DriveMoment; unit: 'mph' | 'kmh' }) {
@@ -80,7 +81,7 @@ function DriveHud({ moment, unit, compact }: { moment: DriveMoment; unit: 'mph' 
 
       <Signal on={moment.right} side="right" compact={compact} />
 
-      {ap && !compact && <span className="rounded-md bg-[#3e6ae1] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase">{ap}</span>}
+      {ap && !compact && <span className="rounded-md bg-[#3e6ae1] px-1.5 py-0.5 text-center text-[10px] font-semibold tracking-wide whitespace-nowrap uppercase">{ap}</span>}
     </div>
   )
 }
@@ -95,13 +96,16 @@ function Signal({ on, side, compact }: { on: boolean; side: 'left' | 'right'; co
 
 /**
  * A bar that fills to the right with the accelerator's travel and to the left with how hard the car is slowing (0.5 g
- * fills it): red with the brake pressed, grey when only lifting off. The clips say whether the brake is pressed but not
- * how far, so it is a lamp and not a figure.
+ * fills it): red with the brake pressed or when the car slows harder than lifting off can (Cruise Control, Autopilot or
+ * emergency braking), grey otherwise. The clips say whether the brake pedal is pressed but not how far, so BRAKE is a
+ * lamp for the pedal and not a figure.
  */
 function Pedals({ pedal, brake, slowing }: { pedal: number; brake: boolean; slowing: number }) {
   const travel = Math.min(100, Math.max(0, pedal))
   // A steady car still reads a little either way.
   const left = slowing < 0.02 ? 0 : Math.min(1, slowing / 0.5) * 100
+  // The same figure as Braking in the server's HudSubtitles.
+  const braking = brake || slowing >= 0.3
   return (
     <div className="w-32" aria-label={`Accelerator ${Math.round(travel)}%${brake ? ', brake pressed' : ''}`}>
       <div className="flex justify-between text-[10px] leading-none font-semibold">
@@ -110,7 +114,7 @@ function Pedals({ pedal, brake, slowing }: { pedal: number; brake: boolean; slow
       </div>
       <div className="relative mt-1.5 flex h-2 rounded-full bg-white/15">
         <div className="flex h-full w-1/2 justify-end overflow-hidden rounded-l-full">
-          <div className={brake ? 'bg-[#ff3d43]' : 'bg-white/45'} style={{ width: `${left}%` }} />
+          <div className={braking ? 'bg-[#ff3d43]' : 'bg-white/45'} style={{ width: `${left}%` }} />
         </div>
         <div className="h-full w-1/2 overflow-hidden rounded-r-full">
           <div className="h-full bg-[#30d158]" style={{ width: `${travel}%` }} />

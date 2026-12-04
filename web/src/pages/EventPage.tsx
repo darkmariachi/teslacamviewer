@@ -226,7 +226,7 @@ export default function EventPage() {
                 icon={<Download className="size-4" />}
                 onClick={() =>
                   run(async () => {
-                    await api.exportClip(id, exportCamera, range[0], range[1], exportClock, exportHud && summary.hasDriveData ? { speedUnit: prefs.speedUnit } : undefined)
+                    await api.exportClip(id, exportCamera, range[0], range[1], exportClock ? { dateFormat: prefs.dateFormat } : null, exportHud && summary.hasDriveData ? { speedUnit: prefs.speedUnit } : undefined)
                     setRange(null)
                   })
                 }

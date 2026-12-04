@@ -260,8 +260,9 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
   const moment = drive && prefs.hud ? momentAt(drive, current.index, current.local) : null
   const hud = moment && <HudOverlay moment={moment} unit={prefs.speedUnit} />
   const stamp = prefs.clock && (
-    <span className="tabular pointer-events-none absolute top-1.5 right-1.5 z-10 rounded bg-black/55 px-1.5 py-0.5 text-[11px] font-semibold text-white sm:top-3 sm:right-3 sm:text-[13px]">
-      {formatStamp(wallClock)}
+    // Outlined rather than on a panel, so it covers as little of the footage as it can (as in exports).
+    <span className="tabular pointer-events-none absolute top-1.5 right-2 z-10 text-[11px] font-semibold text-white [text-shadow:0_0_2px_#000,0_0_3px_#000,0_1px_2px_#000] sm:top-3 sm:right-3.5 sm:text-[13px]">
+      {formatStamp(wallClock, prefs.dateFormat)}
     </span>
   )
 
@@ -468,7 +469,9 @@ export function Player({ detail, previewJob, onGeneratePreview, range, onRangeCh
             >
               <Scissors className="size-[18px]" />
             </ControlButton>
+            {/* Opens upward: the player clips anything below its own bottom edge. */}
             <Menu
+              up
               trigger={(_, toggleMenu) => (
                 <button onClick={toggleMenu} className="tabular h-9 rounded-lg px-2.5 text-[13px] font-semibold text-dim transition-colors hover:bg-hover hover:text-fg" aria-label="Playback speed">
                   {rate}×

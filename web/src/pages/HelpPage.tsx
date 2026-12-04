@@ -136,20 +136,25 @@ export default function HelpPage() {
                 collections and, when the car's state is set up, the drive the event happened during, with a sketch of the route
                 and a dot where it happened. The choice is kept on this device, and is also under Admin → Settings → Appearance.
               </li>
+              <li>The 1× button changes the playback speed.</li>
               <li>The scissors select a range to export, from one camera or as a grid, or to keep while the rest goes to the trash.</li>
               <li>
                 <strong>Driving data.</strong> Recent Tesla software writes the car's speed, gear, accelerator and brake, steering,
                 turn signals, Autopilot, heading and position into every frame it records while the car is on. When an event has
                 it, the video shows it along the bottom and the gauge button (or H) hides it. The bar in the middle fills to
-                the right with the accelerator, with its percentage, and to the left as the car slows: red with the brake
-                pressed, grey when only lifting off. The car records whether the brake is pressed but not how hard, so there
-                is no brake percentage. The ring on the right is the
+                the right with the accelerator, with its percentage, and to the left as the car slows. That side is red when
+                the car is braking and grey when it is only lifting off. The car records whether the brake pedal is pressed but
+                not how hard, so there is no brake percentage, and BRAKE lights up only for the pedal. When Cruise Control,
+                Autopilot or emergency braking slows the car on its own, BRAKE stays dark, but the bar still turns red once the
+                car slows harder than lifting off can. The blue label on the right says when Cruise Control, Autosteer or
+                self-driving is on. The ring on the right is the
                 g-force: the dot moves up when the car speeds up, down when it brakes, and sideways in turns. Footage recorded
                 while parked, and clips from older software, have none.
               </li>
               <li>
                 <strong>Date and time.</strong> The top right corner shows when the footage was recorded, by the car's own
-                clock. The calendar button (or D) hides it.
+                clock. The calendar button (or D) hides it, and Admin → Settings → Appearance sets the order of the date
+                (2026-11-25, 25-11-2026 or 11/25/2026).
               </li>
               <li>
                 Exports can carry both: tick <strong>Date and time</strong> or <strong>Driving data</strong> next to the Export
